@@ -2,6 +2,24 @@
 
 All notable changes to PixelDock32 are documented in this file.
 
+## [0.6.0] - 2026-12-11
+
+### Added
+
+- Change the web password from **Advanced → Web password**. The current
+  password is required, the new one is stored as a bcrypt hash, and all web
+  sessions are signed out after the change.
+- A shorter GitHub README with a new banner, real LED scene previews and a
+  dashboard screenshot.
+
+### Upgrade
+
+- Existing custom `.env` credentials continue to work until the first web
+  password change. After that, the application's database holds the active
+  password hash. Include the database in backups.
+- See [changing the web password](docs/setup-and-operation.md#changing-the-web-password)
+  for recovery and rollback instructions.
+
 ## [0.5.1] - 2026-12-11
 
 ### Fixed

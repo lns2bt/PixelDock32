@@ -1101,6 +1101,11 @@ function initLoginPage() {
   const usernameInput = document.getElementById('username');
   if (!passwordInput || !usernameInput) return;
 
+  if (new URLSearchParams(location.search).get('password') === 'changed') {
+    setLoginUiState(false, 'Password changed. Log in with your new password.');
+    history.replaceState(null, '', '/login');
+  }
+
   if (usernameInput.value.trim()) {
     passwordInput.focus();
   } else {

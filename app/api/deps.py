@@ -5,47 +5,52 @@ import bcrypt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
+from app.config import Settings, get_settings
+from app.database import get_db
+from app.models import AdminCredential
 
-settings = get_settings()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 
 
-def verify_password(plain_password: str, password: str) -> bool:
-    plain_bytes = plain_password.encode("utf-8")
+def verify_password(plain_password: str, password: str, *, legacy: bool = False) -> bool:
+    try:
+        plain_bytes = plain_password.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
     if password.startswith("$2"):
         try:
-            # Existing bcrypt hashes use the first 72 bytes of the password.
-            return bcrypt.checkpw(plain_bytes[:72], password.encode("utf-8"))
+            # Preserve the old behaviour only for bcrypt hashes configured in .env.
+            if legacy:
+                plain_bytes = plain_bytes[:72]
+            return bcrypt.checkpw(plain_bytes, password.encode("utf-8"))
         except ValueError:
             return False
     return compare_digest(plain_bytes, password.encode("utf-8"))
 
 
-def check_login(username: str, password: str) -> bool:
-    if not settings.authentication_configured:
-        raise HTTPException(
-            status_code=503,
-            detail="Set a custom SECRET_KEY and ADMIN_PASSWORD in the server configuration before logging in.",
-        )
-    return username == settings.admin_username and verify_password(password, settings.admin_password)
-
-
-def create_access_token(subject: str) -> str:
+def create_access_token(subject: str, settings: Settings, session_version: str | None = None) -> str:
     expires_delta = timedelta(minutes=settings.access_token_expire_minutes)
     expire = datetime.now(timezone.utc) + expires_delta
     payload = {"sub": subject, "exp": expire}
+    if session_version is not None:
+        payload["session_version"] = session_version
     return jwt.encode(payload, settings.secret_key, algorithm="HS256")
 
 
-async def get_current_user(token: str = Depends(oauth2_scheme)) -> str:
+async def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    settings: Settings = Depends(get_settings),
+    db: AsyncSession = Depends(get_db),
+) -> str:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    if not settings.authentication_configured:
+    if not settings.session_signing_configured:
         raise credentials_exception
     try:
         payload = jwt.decode(
@@ -57,4 +62,11 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> str:
             raise credentials_exception
     except JWTError as exc:
         raise credentials_exception from exc
+    session_version = await db.scalar(
+        select(AdminCredential.session_version).where(AdminCredential.username == username)
+    )
+    if payload.get("session_version") != session_version:
+        raise credentials_exception
+    if session_version is None and not settings.authentication_configured:
+        raise credentials_exception
     return username

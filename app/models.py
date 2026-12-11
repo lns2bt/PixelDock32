@@ -4,6 +4,14 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
 
+class AdminCredential(Base):
+    __tablename__ = "admin_credentials"
+
+    username: Mapped[str] = mapped_column(String, primary_key=True)
+    password_hash: Mapped[str] = mapped_column(String(60))
+    session_version: Mapped[str] = mapped_column(String(32))
+
+
 class ModuleConfig(Base):
     __tablename__ = "module_configs"
 

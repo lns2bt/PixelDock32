@@ -1,3 +1,48 @@
 <!doctype html>
-<html lang="en-GB"><head><meta charset="utf-8"><meta name="theme-color" content="#080b14"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>PixelDock · Advanced</title><link rel="stylesheet" href="/static/retro.css"><script defer src="/static/brightness.js"></script><script defer src="/static/shell.js"></script></head>
-<body data-screen="advanced"><main class="retro-main"><p class="kicker">BACKSTAGE</p><h1>Advanced & Diagnostics</h1><p class="muted">Technical tools are bundled here - the normal pages remain tidy.</p><div class="asset-grid"><a class="panel link-panel" href="/debug"><h2>Diagnosis</h2><p>Transport, sensors and targeted test patterns. Some tests change the display.</p></a><a class="panel link-panel" href="/mapping"><h2>LED mapping</h2><p>Correct wiring, orientation and individual pixels.</p></a><a class="panel link-panel" href="/tools"><h2>More tools</h2><p>Previous drawing and preview tools.</p></a></div></main></body></html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#080b14">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>PixelDock · Advanced</title>
+  <link rel="stylesheet" href="/static/retro.css">
+  <script defer src="/static/brightness.js"></script>
+  <script defer src="/static/shell.js"></script>
+  <script defer src="/static/advanced.js"></script>
+</head>
+<body data-screen="advanced">
+  <main class="retro-main">
+    <header>
+      <p class="kicker">BACKSTAGE</p>
+      <h1>Advanced &amp; Diagnostics</h1>
+      <p class="muted">Display diagnostics and web account settings.</p>
+    </header>
+    <div class="asset-grid">
+      <a class="panel link-panel" href="/debug"><h2>Diagnosis</h2><p>Transport, sensors and targeted test patterns. Some tests change the display.</p></a>
+      <a class="panel link-panel" href="/mapping"><h2>LED mapping</h2><p>Correct wiring, orientation and individual pixels.</p></a>
+      <a class="panel link-panel" href="/tools"><h2>More tools</h2><p>Previous drawing and preview tools.</p></a>
+    </div>
+    <section class="panel" aria-labelledby="webPasswordHeading">
+      <h2 id="webPasswordHeading">Web password</h2>
+      <p class="muted" id="passwordHelp">Use at least 12 characters and no more than 72 UTF-8 bytes. Changing the password signs out all PixelDock32 web sessions.</p>
+      <form id="changePassword" method="post" aria-describedby="passwordHelp">
+        <div class="field-grid">
+          <label for="currentPassword">Current password
+            <input id="currentPassword" name="current_password" type="password" autocomplete="current-password" required>
+          </label>
+          <label for="newPassword">New password
+            <input id="newPassword" name="new_password" type="password" autocomplete="new-password" minlength="12" required>
+          </label>
+          <label for="confirmPassword">Repeat new password
+            <input id="confirmPassword" type="password" autocomplete="new-password" required>
+          </label>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="primary">Change password</button>
+          <span id="passwordStatus" role="status"></span>
+        </div>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

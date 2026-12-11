@@ -70,12 +70,15 @@ class Settings(BaseSettings):
     asset_directory: str = "data/assets"
 
     @property
-    def authentication_configured(self) -> bool:
+    def session_signing_configured(self) -> bool:
         return (
             self.secret_key.strip() not in {"", "change-me", "change-me-in-production"}
             and bool(self.admin_username.strip())
-            and self.admin_password.strip() not in {"", "admin1234"}
         )
+
+    @property
+    def authentication_configured(self) -> bool:
+        return self.session_signing_configured and self.admin_password.strip() not in {"", "admin1234"}
 
     @model_validator(mode="after")
     def validate_uno_geometry(self):

@@ -26,6 +26,20 @@ blank or still uses a previous example value. Existing custom settings and
 bcrypt password hashes are supported. Changing `SECRET_KEY` signs out existing
 browser sessions.
 
+### Changing the web password
+
+Open **Advanced → Web password** and enter the current password and the new
+one. The change stores a bcrypt hash in the application database and signs
+out all web sessions. This is separate from the Raspberry Pi's SSH password.
+
+After the first change, the database credential takes precedence over
+`ADMIN_PASSWORD` in `.env`. Keep the database in deployment backups. If you
+forget the web password, back up the database, stop PixelDock32, remove the
+configured administrator's row from `admin_credentials`, set a fresh
+`ADMIN_PASSWORD` and `SECRET_KEY` in `.env`, and start the service again.
+If you roll back to a version that only reads `.env`, set fresh credentials
+and a new signing key in that installation before starting it.
+
 ## Start
 
 ```bash

@@ -212,6 +212,41 @@ const fs = require('node:fs');
       await page.goto(base + route); await page.locator('.live-header').waitFor();
     }
     assert.deepEqual(errors,[]);
-    console.log('UI smoke passed: Time-Stage settings/profiles, 50 previews, midnight choices, sleep/wake safety, export, login/brightness, mobile, playlist, GIF/editor and diagnostics.');
+
+    // Use a real browser session here; the earlier context seeds its token on every navigation.
+    const passwordContext = await browser.newContext({viewport:{width:390,height:844}});
+    const accountPage = await passwordContext.newPage();
+    const initialPassword = 'local-ui-test-only', newPassword = 'new-local-ui-test-only';
+    await accountPage.goto(base + '/login');
+    await accountPage.locator('#password').fill(initialPassword);
+    await accountPage.getByRole('button', {name:'Log in', exact:true}).click();
+    await accountPage.waitForURL(base + '/');
+    await accountPage.goto(base + '/advanced');
+    await accountPage.getByRole('heading', {name:'Web password'}).waitFor();
+    await accountPage.getByLabel('Current password', {exact:true}).fill('incorrect');
+    await accountPage.getByLabel('New password', {exact:true}).fill(newPassword);
+    await accountPage.getByLabel('Repeat new password', {exact:true}).fill(newPassword + '?');
+    const changeButton = accountPage.getByRole('button', {name:'Change password'});
+    await changeButton.click();
+    await accountPage.locator('#passwordStatus').filter({hasText:'The new passwords do not match.'}).waitFor();
+    await accountPage.getByLabel('Repeat new password', {exact:true}).fill(newPassword);
+    await changeButton.click();
+    await accountPage.locator('#passwordStatus').filter({hasText:'The current password is incorrect.'}).waitFor();
+    await accountPage.getByLabel('Current password', {exact:true}).fill(initialPassword);
+    await changeButton.click();
+    await accountPage.locator('#loginStatus').filter({hasText:'Password changed. Log in with your new password.'}).waitFor();
+    assert.equal(await accountPage.evaluate(() => localStorage.getItem('token')), null);
+    assert.equal((await context.request.get(base + '/api/modules', {headers})).status(), 401);
+    await accountPage.locator('#password').fill(newPassword);
+    await accountPage.getByRole('button', {name:'Log in', exact:true}).click();
+    await accountPage.waitForURL(base + '/');
+    const updatedToken = await accountPage.evaluate(() => localStorage.getItem('token'));
+    const reset = await passwordContext.request.post(base + '/api/auth/password', {
+      headers:{Authorization:`Bearer ${updatedToken}`},
+      data:{current_password:newPassword, new_password:initialPassword},
+    });
+    assert.equal(reset.status(),200);
+    await passwordContext.close();
+    console.log('UI smoke passed: Time-Stage settings/profiles, 50 previews, midnight choices, sleep/wake safety, export, login/password change, brightness, mobile, playlist, GIF/editor and diagnostics.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
