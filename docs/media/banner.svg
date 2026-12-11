@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="308" viewBox="0 0 1200 308" role="img" aria-labelledby="title desc">
+  <title id="title">PixelDock32</title>
+  <desc id="desc">An open-source LED controller and a four-panel 8 by 32 LED matrix displaying a Nixie clock.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#0c1424"/>
+      <stop offset="1" stop-color="#0d0e18"/>
+    </linearGradient>
+    <radialGradient id="ambient">
+      <stop stop-color="#3b284b" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#3b284b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="case" x2="0" y2="1">
+      <stop stop-color="#263144"/>
+      <stop offset=".09" stop-color="#171f2d"/>
+      <stop offset="1" stop-color="#0a0e17"/>
+    </linearGradient>
+    <pattern id="backdrop" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".75" fill="#9ab4e0" opacity=".15"/>
+    </pattern>
+    <pattern id="offPixels" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9" r="5.9" fill="#181d29"/>
+    </pattern>
+    <filter id="shadow" x="-.2" y="-.5" width="1.4" height="2">
+      <feGaussianBlur stdDeviation="17"/>
+    </filter>
+    <filter id="glow" x="-.08" y="-.22" width="1.16" height="1.44">
+      <feGaussianBlur stdDeviation="3.2"/>
+    </filter>
+    <g id="clockPixels">
+      <circle cx="99" cy="9" r="5.9" fill="#421e16"/>
+      <circle cx="189" cy="9" r="5.9" fill="#3b190c"/>
+      <circle cx="207" cy="9" r="5.9" fill="#421e16"/>
+      <circle cx="225" cy="9" r="5.9" fill="#3b190c"/>
+      <circle cx="279" cy="9" r="5.9" fill="#d84c22"/>
+      <circle cx="351" cy="9" r="5.9" fill="#421e16"/>
+      <circle cx="369" cy="9" r="5.9" fill="#3b190c"/>
+      <circle cx="387" cy="9" r="5.9" fill="#421e16"/>
+      <circle cx="459" cy="9" r="5.9" fill="#421e16"/>
+      <circle cx="495" cy="9" r="5.9" fill="#421e16"/>
+      <circle cx="81" cy="27" r="5.9" fill="#5c2208"/>
+      <circle cx="99" cy="27" r="5.9" fill="#f47520"/>
+      <circle cx="117" cy="27" r="5.9" fill="#471b07"/>
+      <circle cx="171" cy="27" r="5.9" fill="#3e1b10"/>
+      <circle cx="189" cy="27" r="5.9" fill="#f47520"/>
+      <circle cx="207" cy="27" r="5.9" fill="#f47520"/>
+      <circle cx="225" cy="27" r="5.9" fill="#f47520"/>
+      <circle cx="243" cy="27" r="5.9" fill="#3e1b10"/>
+      <circle cx="279" cy="27" r="5.9" fill="#331304"/>
+      <circle cx="333" cy="27" r="5.9" fill="#3e1b10"/>
+      <circle cx="351" cy="27" r="5.9" fill="#f47520"/>
+      <circle cx="369" cy="27" r="5.9" fill="#f47520"/>
+      <circle cx="387" cy="27" r="5.9" fill="#f47520"/>
+      <circle cx="405" cy="27" r="5.9" fill="#3e1b10"/>
+      <circle cx="441" cy="27" r="5.9" fill="#3e1b10"/>
+      <circle cx="459" cy="27" r="5.9" fill="#f47520"/>
+      <circle cx="477" cy="27" r="5.9" fill="#5c2208"/>
+      <circle cx="495" cy="27" r="5.9" fill="#f47520"/>
+      <circle cx="513" cy="27" r="5.9" fill="#3e1b10"/>
+      <circle cx="63" cy="45" r="5.9" fill="#3e1b10"/>
+      <circle cx="81" cy="45" r="5.9" fill="#f47520"/>
+      <circle cx="99" cy="45" r="5.9" fill="#f47520"/>
+      <circle cx="117" cy="45" r="5.9" fill="#471b07"/>
+      <circle cx="189" cy="45" r="5.9" fill="#5c2208"/>
+      <circle cx="207" cy="45" r="5.9" fill="#612407"/>
+      <circle cx="225" cy="45" r="5.9" fill="#f47520"/>
+      <circle cx="243" cy="45" r="5.9" fill="#3e1b10"/>
+      <circle cx="261" cy="45" r="5.9" fill="#331304"/>
+      <circle cx="279" cy="45" r="5.9" fill="#f47520"/>
+      <circle cx="297" cy="45" r="5.9" fill="#331304"/>
+      <circle cx="351" cy="45" r="5.9" fill="#5c2208"/>
+      <circle cx="369" cy="45" r="5.9" fill="#612407"/>
+      <circle cx="387" cy="45" r="5.9" fill="#f47520"/>
+      <circle cx="405" cy="45" r="5.9" fill="#3e1b10"/>
+      <circle cx="441" cy="45" r="5.9" fill="#3e1b10"/>
+      <circle cx="459" cy="45" r="5.9" fill="#f47520"/>
+      <circle cx="477" cy="45" r="5.9" fill="#612407"/>
+      <circle cx="495" cy="45" r="5.9" fill="#f47520"/>
+      <circle cx="513" cy="45" r="5.9" fill="#3e1b10"/>
+      <circle cx="81" cy="63" r="5.9" fill="#5c2208"/>
+      <circle cx="99" cy="63" r="5.9" fill="#f47520"/>
+      <circle cx="117" cy="63" r="5.9" fill="#471b07"/>
+      <circle cx="171" cy="63" r="5.9" fill="#3e1b10"/>
+      <circle cx="189" cy="63" r="5.9" fill="#f47520"/>
+      <circle cx="207" cy="63" r="5.9" fill="#f47520"/>
+      <circle cx="225" cy="63" r="5.9" fill="#f47520"/>
+      <circle cx="243" cy="63" r="5.9" fill="#3e1b10"/>
+      <circle cx="279" cy="63" r="5.9" fill="#501e06"/>
+      <circle cx="333" cy="63" r="5.9" fill="#3e1b10"/>
+      <circle cx="351" cy="63" r="5.9" fill="#f47520"/>
+      <circle cx="369" cy="63" r="5.9" fill="#f47520"/>
+      <circle cx="387" cy="63" r="5.9" fill="#f47520"/>
+      <circle cx="405" cy="63" r="5.9" fill="#3e1b10"/>
+      <circle cx="441" cy="63" r="5.9" fill="#3e1b10"/>
+      <circle cx="459" cy="63" r="5.9" fill="#f47520"/>
+      <circle cx="477" cy="63" r="5.9" fill="#f47520"/>
+      <circle cx="495" cy="63" r="5.9" fill="#f47520"/>
+      <circle cx="513" cy="63" r="5.9" fill="#3e1b10"/>
+      <circle cx="81" cy="81" r="5.9" fill="#5c2208"/>
+      <circle cx="99" cy="81" r="5.9" fill="#f47520"/>
+      <circle cx="117" cy="81" r="5.9" fill="#5c2208"/>
+      <circle cx="171" cy="81" r="5.9" fill="#3e1b10"/>
+      <circle cx="189" cy="81" r="5.9" fill="#f47520"/>
+      <circle cx="207" cy="81" r="5.9" fill="#612407"/>
+      <circle cx="225" cy="81" r="5.9" fill="#5c2208"/>
+      <circle cx="261" cy="81" r="5.9" fill="#331304"/>
+      <circle cx="279" cy="81" r="5.9" fill="#f47520"/>
+      <circle cx="297" cy="81" r="5.9" fill="#331304"/>
+      <circle cx="351" cy="81" r="5.9" fill="#5c2208"/>
+      <circle cx="369" cy="81" r="5.9" fill="#612407"/>
+      <circle cx="387" cy="81" r="5.9" fill="#f47520"/>
+      <circle cx="405" cy="81" r="5.9" fill="#3e1b10"/>
+      <circle cx="459" cy="81" r="5.9" fill="#471b07"/>
+      <circle cx="477" cy="81" r="5.9" fill="#501e06"/>
+      <circle cx="495" cy="81" r="5.9" fill="#f47520"/>
+      <circle cx="513" cy="81" r="5.9" fill="#3e1b10"/>
+      <circle cx="63" cy="99" r="5.9" fill="#3e1b10"/>
+      <circle cx="81" cy="99" r="5.9" fill="#f47520"/>
+      <circle cx="99" cy="99" r="5.9" fill="#f47520"/>
+      <circle cx="117" cy="99" r="5.9" fill="#f47520"/>
+      <circle cx="135" cy="99" r="5.9" fill="#3e1b10"/>
+      <circle cx="171" cy="99" r="5.9" fill="#3e1b10"/>
+      <circle cx="189" cy="99" r="5.9" fill="#f47520"/>
+      <circle cx="207" cy="99" r="5.9" fill="#f47520"/>
+      <circle cx="225" cy="99" r="5.9" fill="#f47520"/>
+      <circle cx="243" cy="99" r="5.9" fill="#3e1b10"/>
+      <circle cx="279" cy="99" r="5.9" fill="#331304"/>
+      <circle cx="333" cy="99" r="5.9" fill="#3e1b10"/>
+      <circle cx="351" cy="99" r="5.9" fill="#f47520"/>
+      <circle cx="369" cy="99" r="5.9" fill="#f47520"/>
+      <circle cx="387" cy="99" r="5.9" fill="#f47520"/>
+      <circle cx="405" cy="99" r="5.9" fill="#3e1b10"/>
+      <circle cx="459" cy="99" r="5.9" fill="#220e06"/>
+      <circle cx="477" cy="99" r="5.9" fill="#471b07"/>
+      <circle cx="495" cy="99" r="5.9" fill="#f47520"/>
+      <circle cx="513" cy="99" r="5.9" fill="#3e1b10"/>
+      <circle cx="81" cy="117" r="5.9" fill="#331304"/>
+      <circle cx="99" cy="117" r="5.9" fill="#331304"/>
+      <circle cx="117" cy="117" r="5.9" fill="#331304"/>
+      <circle cx="189" cy="117" r="5.9" fill="#331304"/>
+      <circle cx="207" cy="117" r="5.9" fill="#331304"/>
+      <circle cx="225" cy="117" r="5.9" fill="#331304"/>
+      <circle cx="351" cy="117" r="5.9" fill="#331304"/>
+      <circle cx="369" cy="117" r="5.9" fill="#331304"/>
+      <circle cx="387" cy="117" r="5.9" fill="#331304"/>
+      <circle cx="495" cy="117" r="5.9" fill="#331304"/>
+      <circle cx="81" cy="135" r="5.9" fill="#281a0e"/>
+      <circle cx="117" cy="135" r="5.9" fill="#281a0e"/>
+      <circle cx="189" cy="135" r="5.9" fill="#281a0e"/>
+      <circle cx="225" cy="135" r="5.9" fill="#281a0e"/>
+      <circle cx="351" cy="135" r="5.9" fill="#281a0e"/>
+      <circle cx="387" cy="135" r="5.9" fill="#281a0e"/>
+      <circle cx="459" cy="135" r="5.9" fill="#281a0e"/>
+      <circle cx="495" cy="135" r="5.9" fill="#281a0e"/>
+    </g>
+  </defs>
+  <rect x=".5" y=".5" width="1199" height="307" rx="25" fill="url(#background)" stroke="#2d3a50"/>
+  <ellipse cx="863" cy="146" rx="329" ry="143" fill="url(#ambient)"/>
+  <rect x="1" y="1" width="1198" height="306" rx="24" fill="url(#backdrop)"/>
+  <path d="M59 39h27m-27 4h15" fill="none" stroke="#59e3c9" stroke-width="2" stroke-linecap="round"/>
+  <g font-family="Inter, Segoe UI, Arial, sans-serif">
+    <text x="58" y="144" font-size="68" font-weight="800" letter-spacing="-3" fill="#f2f6ff">PixelDock<tspan fill="#60e6cd">32</tspan></text>
+    <text x="61" y="187" font-size="24" font-weight="500" fill="#c6d3e8">A small canvas for big ideas.</text>
+  </g>
+  <g font-family="DejaVu Sans Mono, Consolas, monospace" font-size="13" font-weight="600" letter-spacing="1.5">
+    <text x="61" y="76" fill="#75e9d1">OPEN-SOURCE LED CONTROLLER</text>
+    <rect x="60" y="220" width="119" height="33" rx="8" fill="#142a31" stroke="#2a5155"/>
+    <text x="77" y="241" letter-spacing=".7" fill="#92f1df">8 × 32 RGB</text>
+    <rect x="192" y="220" width="139" height="33" rx="8" fill="#171f30" stroke="#34415b"/>
+    <text x="207" y="241" letter-spacing=".7" fill="#cfddf6">WEB CONTROL</text>
+    <text x="529" y="48" fill="#96a8c4">MATRIX PREVIEW</text>
+    <text x="1148" y="270" fill="#96a8c4" text-anchor="end">4 PANELS / 256 PIXELS</text>
+  </g>
+  <rect x="527" y="69" width="626" height="183" rx="22" fill="#030509" opacity=".85" filter="url(#shadow)"/>
+  <rect x="524.5" y="61.5" width="631" height="181" rx="17" fill="url(#case)" stroke="#405069"/>
+  <rect x="544" y="73" width="592" height="158" rx="9" fill="#080c13" stroke="#111827"/>
+  <circle cx="534" cy="72" r="2" fill="#8190a8" opacity=".5"/>
+  <circle cx="1146" cy="72" r="2" fill="#8190a8" opacity=".5"/>
+  <circle cx="534" cy="232" r="2" fill="#8190a8" opacity=".5"/>
+  <circle cx="1146" cy="232" r="2" fill="#8190a8" opacity=".5"/>
+  <g transform="translate(552 80)">
+    <rect width="576" height="144" fill="url(#offPixels)"/>
+    <path d="M144 0v144m144-144v144m144-144v144" stroke="#233045" stroke-opacity=".7"/>
+    <use href="#clockPixels" filter="url(#glow)" opacity=".8"/>
+    <use href="#clockPixels"/>
+  </g>
+</svg>
