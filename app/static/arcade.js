@@ -161,10 +161,24 @@
         card.querySelector('[data-asset-timing]').textContent=asset?`${asset.frame_count} Frames · ${asset.cycle_seconds.toLocaleString('en-GB')} s Source · ${cycle.toLocaleString('en-GB')} s per loop ${speed}× · Playback: ${actual.toLocaleString('en-GB')} s. ${mode==='limit'?'Hard time limit; short loops repeat.':mode==='once'?'Exactly once, duration automatic.':'End the loop you have started after the time limit.'}`:'Select asset.';
       }
       assetTiming();form.addEventListener('input',assetTiming);form.addEventListener('change',assetTiming);
-      form.oninput = event => {
-        if (event.target.name === 'enabled' && !card.classList.contains('dirty')) { form.requestSubmit(); return; }
+      form.oninput = guarded(async event => {
+        if (event.target.name === 'enabled' && !card.classList.contains('dirty')) {
+          const toggle = event.target, status = card.querySelector('.save-state');
+          toggle.disabled = true;
+          try {
+            const result = await api(`/api/modules/${row.id}/enabled`, json('PATCH', { enabled:toggle.checked }));
+            row.enabled = result.enabled;
+            card.classList.toggle('disabled', !row.enabled);
+            if (!card.classList.contains('dirty')) status.textContent = 'Saved';
+            toast('Module saved.');
+          } finally {
+            toggle.checked = row.enabled;
+            toggle.disabled = false;
+          }
+          return;
+        }
         card.classList.add('dirty'); card.querySelector('.save-state').textContent = 'Unsaved'; dirty = true;
-      };
+      });
       form.onsubmit = guarded(async event => {
         event.preventDefault(); const data = new FormData(form);
         const settings = JSON.parse(data.get('settings_json'));

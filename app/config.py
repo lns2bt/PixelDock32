@@ -11,10 +11,10 @@ class Settings(BaseSettings):
     app_host: str = "0.0.0.0"
     app_port: int = 8000
 
-    secret_key: str = "change-me"
+    secret_key: str = ""
     access_token_expire_minutes: int = 720
     admin_username: str = "admin"
-    admin_password: str = "admin1234"
+    admin_password: str = ""
 
     database_url: str = "sqlite+aiosqlite:///./pixeldock32.db"
 
@@ -68,6 +68,14 @@ class Settings(BaseSettings):
     led_gamma: float = Field(default=2.2, ge=1.0, le=3.0)
     led_temporal_dither: bool = False
     asset_directory: str = "data/assets"
+
+    @property
+    def authentication_configured(self) -> bool:
+        return (
+            self.secret_key.strip() not in {"", "change-me", "change-me-in-production"}
+            and bool(self.admin_username.strip())
+            and self.admin_password.strip() not in {"", "admin1234"}
+        )
 
     @model_validator(mode="after")
     def validate_uno_geometry(self):

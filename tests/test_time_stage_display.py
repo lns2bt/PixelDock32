@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from app.config import Settings
 from app.services.bitmap_loader import BitmapLoader
-from app.services.display import DisplayService
+from app.services.display import DisplayService, DisplaySleepingError
 from app.services.led_mapper import LEDMapper
 from app.services.time_stage.settings import Config
 
@@ -56,10 +56,10 @@ class TimeStageDisplayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.display.last_source,'time-stage')
 
     async def test_sleep_is_static_and_has_priority_over_manual_debug_and_assets(self):
-        self.config['sleep'].update(mode='sleep',until=(self.wall+timedelta(hours=1)).isoformat())
-        self.display.configure_time_stage(self.config)
         self.display.set_manual_text('NO',60)
         self.display.set_debug_pattern('stripes',60)
+        self.config['sleep'].update(mode='sleep',until=(self.wall+timedelta(hours=1)).isoformat())
+        self.display.configure_time_stage(self.config)
         a=await self.display._get_next_frame()
         self.wall+=timedelta(seconds=1)
         b=await self.display._get_next_frame()
@@ -67,6 +67,18 @@ class TimeStageDisplayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.display.last_source,'sleep')
         self.driver.set_brightness.assert_called_with(1)
         self.assertIsNone(self.display.transition_state)
+        self.assertIsNone(self.display.manual_override)
+        self.assertIsNone(self.display.debug_override)
+        with self.assertRaises(DisplaySleepingError):
+            self.display.set_manual_text('DO NOT QUEUE', 60)
+        with self.assertRaises(DisplaySleepingError):
+            self.display.set_manual_pixels([[0] * 32 for _ in range(8)], 60)
+        with self.assertRaises(DisplaySleepingError):
+            self.display.set_debug_pattern('stripes', 60)
+        self.config['sleep'].update(mode='auto', until=None)
+        self.display.configure_time_stage(self.config)
+        await self.display._get_next_frame()
+        self.assertNotIn(self.display.last_source, {'manual', 'debug'})
 
     async def test_day_brightness_change_during_sleep_waits_until_wake(self):
         self.config['sleep'].update(mode='sleep',until=(self.wall+timedelta(hours=1)).isoformat())

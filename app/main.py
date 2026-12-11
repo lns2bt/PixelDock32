@@ -5,13 +5,13 @@ from pathlib import Path
 import re
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import auth, debug, display, modules, assets, time_stage, bitcoin, weather
 from app.config import get_settings
 from app.database import SessionLocal, Base, engine
-from app.services.display import DisplayService
+from app.services.display import DisplayService, DisplaySleepingError
 from app.services.external_data import ExternalDataService
 from app.services.led_driver import LEDDriver
 from app.services.led_mapper import LEDMapper
@@ -82,6 +82,11 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.app_name, version=VERSION, lifespan=lifespan)
+
+
+@app.exception_handler(DisplaySleepingError)
+async def sleeping_display_response(request: Request, error: DisplaySleepingError):
+    return JSONResponse(status_code=409, content={"detail": str(error)})
 
 
 @app.get("/api/version")

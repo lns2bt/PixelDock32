@@ -122,6 +122,14 @@ class SkipAndStatusTests(unittest.IsolatedAsyncioTestCase):
     async def test_skip_without_slot_is_a_noop(self):
         self.assertFalse(self.display.skip_current())
 
+    async def test_disabling_all_modules_clears_the_current_slot(self):
+        self.assertEqual((await self.frame(100))['current'], 1)
+        self.display._get_enabled_module_rows.return_value = []
+        status = await self.frame(103)
+        self.assertIsNone(status['current'])
+        self.assertEqual((status['duration_s'], status['elapsed_s'], status['remaining_s']), (0, 0, 0))
+        self.assertFalse(self.display.skip_current())
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -74,6 +74,16 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.put('/api/modules/order', json={"ids": ids[:-1]})).status_code, 409)
         self.assertEqual([r['id'] for r in (await self.client.get('/api/modules')).json()], ids)
 
+    async def test_enabled_update_does_not_replace_other_fields(self):
+        row = (await self.client.post('/api/modules', json={
+            "kind": "textbox", "name": "Custom text", "duration_seconds": 19,
+            "settings": {"lines": "Keep these settings"},
+        })).json()
+        result = await self.client.patch(f'/api/modules/{row["id"]}/enabled', json={"enabled": False})
+        self.assertEqual(result.json(), {"enabled": False})
+        modules = (await self.client.get('/api/modules')).json()
+        self.assertEqual(next(module for module in modules if module['id'] == row['id']), {**row, "enabled": False})
+
     async def test_sprite_limit_invalid_import_and_missing_asset(self):
         self.assertEqual((await self.client.post('/api/assets/sprites', content=b'x' * (MAX_ASSET_BYTES + 1))).status_code, 413)
         self.assertEqual((await self.client.post('/api/assets/sprites', json={"name":"bad", "frames":[]})).status_code, 422)

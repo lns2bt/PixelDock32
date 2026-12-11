@@ -8,7 +8,7 @@ from app.services.bitmap_loader import BitmapLoader
 from app.services.display import DisplayService
 from app.services.led_mapper import LEDMapper
 from app.services.time_stage.settings import Config
-from test_bitcoin_stage import cache
+from tests.test_bitcoin_stage import cache
 
 
 class BitcoinDisplayTests(unittest.IsolatedAsyncioTestCase):

@@ -1,6 +1,8 @@
 from itertools import permutations, product
 import json
+import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from app.config import Settings
 
@@ -41,6 +43,15 @@ class LEDMapper:
         panel_order: list[int],
         panel_rotations: list[int],
     ) -> dict:
+        overrides = self._normalize_runtime_overrides(
+            first_pixel_offset, data_starts_right, serpentine, panel_order, panel_rotations
+        )
+        self._save_runtime_overrides(overrides)
+        return self.get_runtime_mapping_snapshot()
+
+    def _normalize_runtime_overrides(
+        self, first_pixel_offset, data_starts_right, serpentine, panel_order, panel_rotations
+    ) -> dict:
         panel_count = self._effective_panel_count()
         if len(panel_order) != panel_count:
             raise ValueError(f"panel_order length must be exactly {panel_count}")
@@ -53,24 +64,23 @@ class LEDMapper:
         if len(normalized_rotations) != panel_count:
             raise ValueError(f"panel_rotations length must be exactly {panel_count}")
 
-        self._runtime_overrides = {
+        return {
             "first_pixel_offset": int(first_pixel_offset),
             "data_starts_right": bool(data_starts_right),
             "serpentine": bool(serpentine),
             "panel_order": [int(item) for item in panel_order],
             "panel_rotations": normalized_rotations,
         }
-        self._rebuild_xy_index_table()
-        self._persist_state()
-        self.revision += 1
-        return self.get_runtime_mapping_snapshot()
 
     def clear_runtime_overrides(self) -> dict:
-        self._runtime_overrides = {}
-        self._rebuild_xy_index_table()
-        self._persist_state()
-        self.revision += 1
+        self._save_runtime_overrides({})
         return self.get_runtime_mapping_snapshot()
+
+    def _save_runtime_overrides(self, overrides: dict) -> None:
+        self._persist_state(overrides, self._pixel_fixes)
+        self._runtime_overrides = overrides
+        self._rebuild_xy_index_table()
+        self.revision += 1
 
     def get_runtime_mapping_snapshot(self) -> dict:
         panel_count = self._effective_panel_count()
@@ -128,12 +138,15 @@ class LEDMapper:
             observed_x=observed_x,
             observed_y=observed_y,
         )
-        self._pixel_fixes[self._pixel_fix_key(fix["logical_x"], fix["logical_y"])] = fix
-        self.revision += 1
-        self._persist_state()
+        key = self._pixel_fix_key(fix["logical_x"], fix["logical_y"])
+        self._save_pixel_fixes({**self._pixel_fixes, key: fix})
         return self.get_pixel_fixes_snapshot()
 
     def replace_pixel_fixes(self, fixes: list[dict]) -> list[dict[str, int]]:
+        self._save_pixel_fixes(self._normalize_pixel_fixes(fixes))
+        return self.get_pixel_fixes_snapshot()
+
+    def _normalize_pixel_fixes(self, fixes: list[dict]) -> dict[str, dict[str, int]]:
         normalized: dict[str, dict[str, int]] = {}
         for raw in fixes:
             fix = self._normalize_fix(
@@ -143,16 +156,16 @@ class LEDMapper:
                 observed_y=int(raw["observed_y"]),
             )
             normalized[self._pixel_fix_key(fix["logical_x"], fix["logical_y"])] = fix
-        self._pixel_fixes = normalized
-        self.revision += 1
-        self._persist_state()
-        return self.get_pixel_fixes_snapshot()
+        return normalized
 
     def clear_pixel_fixes(self) -> list[dict[str, int]]:
-        self._pixel_fixes = {}
-        self.revision += 1
-        self._persist_state()
+        self._save_pixel_fixes({})
         return self.get_pixel_fixes_snapshot()
+
+    def _save_pixel_fixes(self, fixes: dict[str, dict[str, int]]) -> None:
+        self._persist_state(self._runtime_overrides, fixes)
+        self._pixel_fixes = fixes
+        self.revision += 1
 
     def get_pixel_fixes_snapshot(self) -> list[dict[str, int]]:
         values = sorted(self._pixel_fixes.values(), key=lambda item: (item["logical_y"], item["logical_x"]))
@@ -163,37 +176,51 @@ class LEDMapper:
             return
         try:
             raw = json.loads(self._state_file.read_text(encoding="utf-8"))
-        except Exception:
+        except (OSError, ValueError):
             return
 
         runtime_overrides = raw.get("runtime_overrides") if isinstance(raw, dict) else None
         if isinstance(runtime_overrides, dict):
             try:
-                self.apply_runtime_overrides(
+                self._runtime_overrides = self._normalize_runtime_overrides(
                     first_pixel_offset=int(runtime_overrides.get("first_pixel_offset", 0)),
                     data_starts_right=bool(runtime_overrides.get("data_starts_right", True)),
                     serpentine=bool(runtime_overrides.get("serpentine", True)),
                     panel_order=[int(item) for item in runtime_overrides.get("panel_order", [])],
                     panel_rotations=[int(item) for item in runtime_overrides.get("panel_rotations", [])],
                 )
-            except Exception:
-                self._runtime_overrides = {}
+            except (TypeError, ValueError, OverflowError):
+                pass
+            else:
                 self._rebuild_xy_index_table()
 
         fixes = raw.get("pixel_fixes") if isinstance(raw, dict) else None
         if isinstance(fixes, list):
             try:
-                self.replace_pixel_fixes(fixes)
-            except Exception:
-                self._pixel_fixes = {}
+                self._pixel_fixes = self._normalize_pixel_fixes(fixes)
+            except (KeyError, TypeError, ValueError, OverflowError):
+                pass
 
-    def _persist_state(self) -> None:
+    def _persist_state(self, overrides, fixes) -> None:
         payload = {
-            "runtime_overrides": self._runtime_overrides,
-            "pixel_fixes": self.get_pixel_fixes_snapshot(),
+            "runtime_overrides": overrides,
+            "pixel_fixes": sorted(fixes.values(), key=lambda item: (item["logical_y"], item["logical_x"])),
         }
         self._state_file.parent.mkdir(parents=True, exist_ok=True)
-        self._state_file.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        temp_path = None
+        try:
+            with NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=self._state_file.parent,
+                prefix=f".{self._state_file.name}.", delete=False,
+            ) as file:
+                temp_path = Path(file.name)
+                json.dump(payload, file, indent=2, ensure_ascii=False)
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(temp_path, self._state_file)
+        finally:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
 
     def _normalize_rotation(self, value: int) -> int:
         rotation = int(value) % 360

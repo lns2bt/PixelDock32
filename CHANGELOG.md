@@ -2,6 +2,30 @@
 
 All notable changes to PixelDock32 are documented in this file.
 
+## [0.5.1] - 2026-12-11
+
+### Fixed
+
+- Keep the login form inside its card on phones, tablets and desktops.
+- Restore login with existing bcrypt password hashes. Reject blank and previous
+  example web credentials, including sessions signed with a previous example
+  key.
+- Reject direct messages, pixel drawing and diagnostic patterns during sleep so
+  they cannot be queued for wake-up.
+- Save playlist activation independently of other module settings, and clear
+  stale playback progress when the last active module is disabled.
+- Show brightness as saved only after the server acknowledges the change.
+- Load saved LED mapping without rewriting it, and save mapping changes
+  atomically so a failed write preserves the previous mapping.
+- Allow the Python test suite to run with either standard discovery command.
+
+### Upgrade
+
+- Before upgrading from an example `.env`, set a unique `ADMIN_PASSWORD` and
+  generate a `SECRET_KEY` with `openssl rand -hex 32`. Install the updated
+  requirements. Custom web credentials, display schedules and saved content
+  carry over; the Uno firmware does not need an update.
+
 ## [0.5.0] - 2026-11-08
 
 ### Clocks

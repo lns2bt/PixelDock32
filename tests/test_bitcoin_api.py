@@ -10,7 +10,7 @@ from app.api import bitcoin, modules
 from app.api.deps import get_current_user
 from app.database import Base, get_db
 from app.models import ModuleConfig
-from test_bitcoin_stage import cache
+from tests.test_bitcoin_stage import cache
 
 
 class BitcoinApiTests(unittest.IsolatedAsyncioTestCase):

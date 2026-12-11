@@ -39,7 +39,7 @@
       if (busy) return;
       busy = true;
       while (pending !== null) {
-        const requested = pending; pending = null; state.textContent = 'Saved...';
+        const requested = pending; pending = null; state.textContent = 'Saving…';
         try {
           await api('/api/display/brightness',{method:'POST',body:JSON.stringify({brightness:requested.value})});
           if (requested.revision === revision && pending === null) { dirty = false; state.textContent = 'Saved.'; }
@@ -54,7 +54,7 @@
     }
     function choose(next, apply, keepThumb = false) {
       if (!loaded) return;
-      dirty = true; revision++; show(next,keepThumb); state.textContent = apply ? 'Saved...' : 'Let go to apply.';
+      dirty = true; revision++; show(next,keepThumb); state.textContent = apply ? 'Saving…' : 'Let go to apply.';
       if (apply) save(value);
     }
     range.oninput = () => choose(scale.toValue(range.value),false,true);

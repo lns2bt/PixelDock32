@@ -1,7 +1,9 @@
 import asyncio
+import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from app.config import Settings
 from app.modules.animations import AnimationsModule, PALETTES, PRESETS
@@ -36,6 +38,29 @@ class MappingTests(unittest.TestCase):
         restored = LEDMapper(self.settings)
         self.assertEqual(restored.xy_to_index(0, 0), 1)
         self.assertEqual(len(restored.get_pixel_fixes_snapshot()), 1)
+
+    def test_restart_does_not_rewrite_mapping_file(self):
+        self.mapper.apply_runtime_overrides(first_pixel_offset=0, data_starts_right=False, serpentine=False,
+                                            panel_order=[0, 1, 2, 3], panel_rotations=[0, 0, 0, 0])
+        self.mapper.set_pixel_fix(logical_x=0, logical_y=0, observed_x=1, observed_y=0)
+        saved = json.dumps(json.loads(self.state.read_text())).encode()
+        self.state.write_bytes(saved)
+        restored = LEDMapper(self.settings)
+        self.assertEqual(restored.get_runtime_mapping_snapshot(), self.mapper.get_runtime_mapping_snapshot())
+        self.assertEqual(restored.get_pixel_fixes_snapshot(), self.mapper.get_pixel_fixes_snapshot())
+        self.assertEqual(self.state.read_bytes(), saved)
+
+    def test_failed_mapping_write_keeps_previous_disk_and_runtime_state(self):
+        self.mapper.set_pixel_fix(logical_x=0, logical_y=0, observed_x=1, observed_y=0)
+        saved = self.state.read_bytes()
+        revision = self.mapper.revision
+        with patch("app.services.led_mapper.os.replace", side_effect=OSError("disk unavailable")):
+            with self.assertRaises(OSError):
+                self.mapper.clear_pixel_fixes()
+        self.assertEqual(self.state.read_bytes(), saved)
+        self.assertEqual(self.mapper.get_pixel_fixes_snapshot(), json.loads(saved)["pixel_fixes"])
+        self.assertEqual(self.mapper.revision, revision)
+        self.assertEqual(list(self.state.parent.iterdir()), [self.state])
 
     def test_invalid_coordinates_and_order(self):
         for x, y in ((-1, 0), (32, 0), (0, 8)):

@@ -11,6 +11,17 @@ const fs = require('node:fs');
     const loginPage = await loginContext.newPage();
     await loginPage.goto('http://127.0.0.1:8765/login');
     await loginPage.locator('.auth-card').waitFor();
+    for (const width of [320, 822, 1280]) {
+      await loginPage.setViewportSize({width,height:800});
+      const card = await loginPage.locator('.auth-card').boundingBox();
+      assert.ok(card.x >= 0 && card.x + card.width <= width, `Login card overflows viewport at ${width}px`);
+      for (const selector of ['#username', '#password', '#loginButton']) {
+        const bounds = await loginPage.locator(selector).boundingBox();
+        assert.ok(bounds.x >= card.x && bounds.x + bounds.width <= card.x + card.width,
+          `${selector} overflows login card at ${width}px`);
+      }
+    }
+    await loginPage.setViewportSize({width:390,height:844});
     const contrast = await loginPage.evaluate(() => {
       function luminance(color) {
         const channels = color.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
@@ -55,13 +66,13 @@ const fs = require('node:fs');
     await page.getByRole('button',{name:'Adjust LED brightness'}).click();
     await page.locator('#brightnessNumber:not([disabled])').waitFor();
     await page.locator('[data-brightness="3"]').click();
-    await page.locator('#brightnessState').filter({hasText:'Saved.'}).waitFor();
+    await page.locator('#brightnessState').filter({hasText:/^Saved\.$/}).waitFor();
     await page.locator('#brightnessPlus').click();
-    await page.locator('#brightnessState').filter({hasText:'Saved.'}).waitFor();
+    await page.locator('#brightnessState').filter({hasText:/^Saved\.$/}).waitFor();
     assert.equal(await page.locator('#brightnessNumber').inputValue(),'4');
     await page.locator('#brightnessNumber').fill('0');
     await page.locator('#brightnessNumber').blur();
-    await page.locator('#brightnessState').filter({hasText:'Saved.'}).waitFor();
+    await page.locator('#brightnessState').filter({hasText:/^Saved\.$/}).waitFor();
     assert.equal((await (await context.request.get(base+'/api/display/brightness',{headers})).json()).brightness,0);
     await page.getByRole('button',{name:'Close brightness'}).click();
     await screenshot('dashboard-desktop');
@@ -71,6 +82,25 @@ const fs = require('node:fs');
     await first.locator('input[name="priority_every"]').fill('30');
     await first.getByRole('button',{name:'Save',exact:true}).click();
     await first.locator('.save-state').filter({hasText:'Saved'}).waitFor();
+    const firstId = await first.getAttribute('data-id');
+    const firstRow = (await (await context.request.get(base + '/api/modules', {headers})).json())
+      .find(row => String(row.id) === firstId);
+    const otherTab = {...firstRow, settings:{...firstRow.settings, fixture_marker:'other tab'}};
+    assert.equal((await context.request.put(`${base}/api/modules/${firstId}`, {headers,data:otherTab})).status(), 200);
+    const toggle = first.getByRole('checkbox', {name:'Active', exact:true});
+    const toggled = page.waitForResponse(response => response.url().endsWith(`/api/modules/${firstId}/enabled`) &&
+      response.request().method() === 'PATCH');
+    await toggle.uncheck();
+    assert.equal((await toggled).status(), 200);
+    await first.locator('input[name="enabled"]:not([disabled])').waitFor();
+    const toggledRow = (await (await context.request.get(base + '/api/modules', {headers})).json())
+      .find(row => row.id === firstRow.id);
+    assert.equal(toggledRow.enabled, false);
+    assert.equal(toggledRow.settings.fixture_marker, 'other tab');
+    const reenabled = page.waitForResponse(response => response.url().endsWith(`/api/modules/${firstId}/enabled`) &&
+      response.request().method() === 'PATCH');
+    await toggle.check();
+    assert.equal((await reenabled).status(), 200);
     await page.locator('#addModule input[name="name"]').fill(clockName);
     await page.locator('#addModule select[name="kind"]').selectOption('textbox');
     await page.locator('#addModule button').click();
@@ -87,7 +117,7 @@ const fs = require('node:fs');
     await page.locator('#brightnessNumber:not([disabled])').waitFor();
     const rangePosition = require('../app/static/brightness.js').toPosition(1);
     await page.locator('#brightnessRange').evaluate((node,position)=>{node.value=position;node.dispatchEvent(new Event('input'));node.dispatchEvent(new Event('change'));},rangePosition);
-    await page.locator('#brightnessState').filter({hasText:'Saved.'}).waitFor();
+    await page.locator('#brightnessState').filter({hasText:/^Saved\.$/}).waitFor();
     assert.equal(await page.locator('#brightnessNumber').inputValue(),'1');
     assert.equal((await (await context.request.get(base+'/api/display/brightness',{headers})).json()).brightness,1);
     await screenshot('brightness-mobile');
@@ -157,6 +187,8 @@ const fs = require('node:fs');
     await page.locator('#timeStageFeedback').filter({hasText:'Sleep controls updated.'}).waitFor();
     stage=await(await context.request.get(base+'/api/time-stage',{headers})).json();assert.equal(stage.status.sleep.active,true);
     assert.equal((await context.request.post(base+'/api/time-stage/preview',{headers,data:{key:'retro_cartridge',physical:true}})).status(),409);
+    assert.equal((await context.request.post(base+'/api/display/text',{headers,data:{text:'Not queued'}})).status(),409);
+    assert.equal((await context.request.post(base+'/api/debug/pattern',{headers,data:{pattern:'stripes'}})).status(),409);
     const wakeResponse=page.waitForResponse(response=>response.url().endsWith('/api/time-stage/sleep')&&response.request().method()==='POST'&&response.request().postDataJSON()?.mode==='wake');
     await page.locator('#wakeNow').click();assert.equal((await wakeResponse).status(),200);
     await page.locator('#timeStageFeedback').filter({hasText:'Sleep controls updated.'}).waitFor();

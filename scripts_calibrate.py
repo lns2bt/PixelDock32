@@ -1,6 +1,7 @@
 """Quick helper to call debug patterns from CLI while wiring panels."""
 
 import argparse
+from getpass import getpass
 import json
 import urllib.request
 
@@ -39,12 +40,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")
     parser.add_argument("--username", default="admin")
-    parser.add_argument("--password", default="admin1234")
+    parser.add_argument("--password", help="Web UI password (prompted if omitted)")
     parser.add_argument("--pattern", default="pixel_walk", choices=["pixel_walk", "panel_walk", "stripes", "border"])
     parser.add_argument("--seconds", type=int, default=20)
     parser.add_argument("--interval-ms", type=int, default=250)
     args = parser.parse_args()
 
-    token = login(args.base_url, args.username, args.password)
+    password = args.password if args.password is not None else getpass("PixelDock32 password: ")
+    token = login(args.base_url, args.username, password)
     set_pattern(args.base_url, token, args.pattern, args.seconds, args.interval_ms)
     print("debug pattern started")

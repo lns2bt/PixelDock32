@@ -22,6 +22,10 @@ class ModuleConfigUpdate(ModuleConfigBase):
     name: str | None = Field(default=None, min_length=1, max_length=100)
 
 
+class ModuleEnabledUpdate(BaseModel):
+    enabled: bool
+
+
 class ModuleCreate(BaseModel):
     kind: str = Field(pattern="^(clock|btc|weather|textbox|bitmap|animations|asset)$")
     name: str = Field(min_length=1, max_length=100)

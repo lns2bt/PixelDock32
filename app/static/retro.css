@@ -232,7 +232,10 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.75rem; max-height
 /* -- login --------------------------------------------------------------- */
 body[data-page=login] { display:grid; place-items:center; padding:1rem; }
 body[data-page=login] .top-nav { display:none; }
-body[data-page=login] .auth-card { background:linear-gradient(160deg,var(--panel-2),var(--panel)); border:1px solid var(--border); border-radius:20px; color:var(--text); box-shadow:var(--shadow); padding:1.8rem; width:min(420px,92vw); }
+body[data-page=login] .auth-shell { display:block; min-height:0; width:min(100%,420px); }
+body[data-page=login] .auth-card { background:linear-gradient(160deg,var(--panel-2),var(--panel)); border:1px solid var(--border); border-radius:20px; color:var(--text); box-shadow:var(--shadow); padding:clamp(1rem,5vw,1.8rem); width:100%; }
+body[data-page=login] .form-row { grid-template-columns:minmax(0,1fr); margin-top:1rem; }
+body[data-page=login] .form-row input { width:100%; min-width:0; }
 body[data-page=login] .auth-card h2 { color:var(--text); }
 body[data-page=login] .auth-card .subtle, body[data-page=login] label { color:#bac6df; }
 body[data-page=login] input::placeholder { color:#9ba8c5; opacity:1; }

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.database import get_db
 from app.models import ModuleConfig
-from app.schemas import ModuleConfigResponse, ModuleConfigUpdate, ModuleCreate, ModuleOrder
+from app.schemas import ModuleConfigResponse, ModuleConfigUpdate, ModuleCreate, ModuleEnabledUpdate, ModuleOrder
 from app.services.module_manager import list_modules
 from app.services.module_visuals import CLOCK_VARIANTS, DEFAULT_CLOCK_VARIANTS
 
@@ -97,7 +97,7 @@ ALLOWED_MIRROR_MODES = {"none", "horizontal", "vertical", "quad"}
 def _clamp_int(value: object, minimum: int, maximum: int, fallback: int) -> int:
     try:
         parsed = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return fallback
     return max(minimum, min(maximum, parsed))
 
@@ -308,9 +308,6 @@ async def play_module(module_id: int, request: Request, _: str = Depends(get_cur
         raise HTTPException(404, "Module not found")
     if module.key.split('-')[0] == 'clock':
         raise HTTPException(409, "The time is now set separately under Time Stage.")
-    service = request.app.state.display_service
-    if isinstance(getattr(service, "time_stage_config", None), dict) and service.time_stage.sleep_state(service._stage_now())["active"]:
-        raise HTTPException(409, "Sleep mode active. Please first explicitly switch to awake.")
     request.app.state.display_service.play_once(module)
     return {"ok": True}
 
@@ -325,6 +322,23 @@ async def delete_module(module_id: int, _: str = Depends(get_current_user), db: 
     await db.delete(module)
     await db.commit()
     return {"ok": True}
+
+
+@router.patch("/{module_id}/enabled")
+async def set_module_enabled(
+    module_id: int,
+    payload: ModuleEnabledUpdate,
+    _: str = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    module = await db.get(ModuleConfig, module_id)
+    if not module:
+        raise HTTPException(404, "Module not found")
+    if module.key.split("-")[0] == "clock":
+        raise HTTPException(409, "Archived clock entries are replaced by Time Stage.")
+    module.enabled = payload.enabled
+    await db.commit()
+    return {"enabled": payload.enabled}
 
 
 @router.put("/{module_id}", response_model=ModuleConfigResponse)

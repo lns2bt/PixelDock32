@@ -21,12 +21,17 @@ class Playlist:
     def identity(row):
         return row.get("id", row["key"])
 
+    def clear_slot(self):
+        self.current = None
+        self.started = self.deadline = 0.0
+        self.slot_type = "regular"
+
     def select(self, rows, now):
         available = {self.identity(row): row for row in rows}
         if self.current in available and now < self.deadline:
             return available[self.current]
         if not rows:
-            self.current = None
+            self.clear_slot()
             return None
         due = []
         for row in rows:

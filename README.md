@@ -1,6 +1,6 @@
 # PixelDock32
 
-![Version](https://img.shields.io/badge/version-0.5.0-blue)
+![Version](https://img.shields.io/badge/version-0.5.1-blue)
 ![Status](https://img.shields.io/badge/status-release-brightgreen)
 
 
@@ -48,9 +48,9 @@ Cradle, Live Sky, Nixie Tubes, Weather Clock, Aquarium), plus a redesigned web
 interface: control-centre home page, compact playlist, tabbed clock settings and
 a mobile tab bar. See the [changelog](CHANGELOG.md) for details.
 
-- Current version: [`0.5.0`](VERSION)
+- Current version: [`0.5.1`](VERSION)
 - Release notes: [`CHANGELOG.md`](CHANGELOG.md)
-- Release tag: `v0.5.0` (planned, after merge to `main`)
+- Release tag: `v0.5.1`
 
 ## Quick start
 
@@ -70,6 +70,8 @@ pip install lgpio
 # Alternative without pip build (system package):
 # sudo apt install -y python3-lgpio
 cp .env.example .env
+# Set a unique ADMIN_PASSWORD and SECRET_KEY in .env before logging in.
+# Generate a signing key with: openssl rand -hex 32
 # Recommended for Arduino USB transport:
 # LED_TRANSPORT=serial
 # LED_SERIAL_PORT=auto

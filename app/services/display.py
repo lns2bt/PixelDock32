@@ -48,6 +48,9 @@ DEBUG_COLORS = {
 }
 
 
+class DisplaySleepingError(ValueError):
+    def __init__(self):
+        super().__init__("Sleep mode active. Please first explicitly switch to awake.")
 
 
 def _safe_int(value: object, fallback: int) -> int:
@@ -238,6 +241,13 @@ class DisplayService:
     def _stage_now(self):
         return datetime.now(ZoneInfo(self.time_stage_config["timezone"]))
 
+    def is_sleeping(self):
+        return self.time_stage is not None and self.time_stage.sleep_state(self._stage_now())["active"]
+
+    def _require_awake(self):
+        if self.is_sleeping():
+            raise DisplaySleepingError()
+
     def configure_time_stage(self, config):
         from app.services.time_stage.engine import TimeStageEngine
         changed_location = not self.time_stage_config or any(self.time_stage_config.get(k) != config.get(k) for k in ("location", "timezone"))
@@ -364,8 +374,7 @@ class DisplayService:
         from app.services.time_stage.celestial import KEYS
         if not self.time_stage or key not in SCENES and key not in KEYS:
             raise ValueError("Unknown time stage scene")
-        if self.time_stage.sleep_state(self._stage_now())["active"]:
-            raise ValueError("Sleep mode active. Please first explicitly switch to awake.")
+        self._require_awake()
         config = config or self.time_stage_config
         duration = config["events"][key]["duration_seconds"] if key in KEYS else SCENES[key].duration if SCENES[key].events else config["duration_seconds"]
         self._start_live_preview({"key": key, "config": deepcopy(config), "info": deepcopy(info),
@@ -373,8 +382,7 @@ class DisplayService:
 
     def preview_bitcoin(self, settings):
         from app.services.bitcoin_stage import Director
-        if self.time_stage and self.time_stage.sleep_state(self._stage_now())["active"]:
-            raise ValueError("Sleep mode active. Please first explicitly switch to awake.")
+        self._require_awake()
         visit = Director().begin(settings, dict(self.cache_provider() or {}), preview=True)
         self._start_live_preview({"kind": "bitcoin", "visit": visit, "confirm_wake": False}, visit.duration)
 
@@ -388,8 +396,7 @@ class DisplayService:
 
     def preview_weather(self, settings):
         from app.services.weather_stage import Director
-        if self.time_stage and self.time_stage.sleep_state(self._stage_now())["active"]:
-            raise ValueError("Sleep mode active. Please first explicitly switch to awake.")
+        self._require_awake()
         visit = Director().begin(settings, dict(self.cache_provider() or {}), preview=True)
         self._start_live_preview({"kind": "weather", "visit": visit, "confirm_wake": False}, visit.duration)
 
@@ -485,6 +492,7 @@ class DisplayService:
                                  color_frame=canvas.colors, scene_key="weather:fallback")
 
     def play_once(self, module):
+        self._require_awake()
         now = time.monotonic()
         row = {"id": module.id, "key": module.key, "settings": dict(module.settings or {}), "duration_seconds": module.duration_seconds}
         self._play_once = {"row": row, "start": now, "end": now + module.duration_seconds}
@@ -542,6 +550,7 @@ class DisplayService:
         x_offset: int = 0,
         y_offset: int = 0,
     ):
+        self._require_awake()
         parsed_color = parse_hex_color(color, (240, 240, 240))
         frame, color_frame = render_text_with_colors(
             text,
@@ -554,6 +563,7 @@ class DisplayService:
         self._manual_deadline = time.monotonic() + seconds
 
     def set_manual_pixels(self, pixels: list[list[int]], seconds: int):
+        self._require_awake()
         color_frame = blank_color_frame(32, 8)
         for y in range(8):
             for x in range(32):
@@ -571,6 +581,7 @@ class DisplayService:
         self._effective_brightness = effective
 
     def set_debug_pattern(self, pattern: str, seconds: int, interval_ms: int = 250):
+        self._require_awake()
         self.debug_override = (pattern, time.time() + seconds, max(interval_ms / 1000.0, 0.05))
         self._debug_deadline = time.monotonic() + seconds
 
@@ -591,6 +602,8 @@ class DisplayService:
 
         Never wakes the display or bypasses sleep; previews are not affected.
         """
+        if self.is_sleeping():
+            return False
         if self._play_once:
             self._play_once["end"] = time.monotonic()
             return True
@@ -818,8 +831,7 @@ class DisplayService:
                 from app.services.time_stage.core import Canvas
                 self.time_stage.tick(wall, now_mono, boundary=False, astronomy=self.astronomy_data)
                 if not self._was_sleeping:
-                    self.playlist.current = None
-                    self.playlist.deadline = 0
+                    self.playlist.clear_slot()
                     self._play_once = None
                     self.manual_override = self.debug_override = None
                 self._was_sleeping = True
@@ -887,9 +899,11 @@ class DisplayService:
             if completed:
                 self._stage_counted_generation = self.playlist.generation
             slot = self.time_stage.tick(self._stage_now(), now, boundary=boundary,
-                                        completed=completed and self.playlist.slot_type == "regular",
-                                        astronomy=self.astronomy_data, idle=not rows)
+                                         completed=completed and self.playlist.slot_type == "regular",
+                                         astronomy=self.astronomy_data, idle=not rows)
             if slot:
+                if not rows and not self._play_once:
+                    self.playlist.clear_slot()
                 elapsed = now - slot["start"]
                 from app.services.time_stage import SCENES
                 if slot["key"] == "craft_roman_scroll" and not slot.get("cycle_adjusted"):
@@ -902,6 +916,7 @@ class DisplayService:
                     elapsed *= SCENES[slot["key"]].duration / (slot["end"] - slot["start"])
                 return self._stage_target(self.render_time_stage_preview(slot["key"], self._stage_now(), elapsed))
         if not rows and not self._play_once:
+            self.playlist.clear_slot()
             self.last_source = "idle"
             return [[0 for _ in range(32)] for _ in range(8)], blank_color_frame(32, 8)
 

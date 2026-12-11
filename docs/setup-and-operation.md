@@ -20,9 +20,13 @@ pip install lgpio
 cp .env.example .env
 ```
 
-Optional: Adjust admin password in `.env`.
+Set a unique `ADMIN_PASSWORD` and `SECRET_KEY` in `.env`. Generate a signing
+key with `openssl rand -hex 32`. The login is disabled when either setting is
+blank or still uses a previous example value. Existing custom settings and
+bcrypt password hashes are supported. Changing `SECRET_KEY` signs out existing
+browser sessions.
 
-##Start
+## Start
 
 ```bash
 source .venv/bin/activate

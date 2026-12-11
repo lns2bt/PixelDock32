@@ -1,3 +1,4 @@
+from pathlib import Path
 import unittest
 
 import httpx
@@ -12,7 +13,7 @@ class VersionTests(unittest.IsolatedAsyncioTestCase):
             response = await client.get('/api/version')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'version': VERSION})
-        self.assertEqual(VERSION, '0.5.0')
+        self.assertEqual(VERSION, (Path(__file__).resolve().parents[1] / "VERSION").read_text().strip())
 
 
 class CacheBustingTests(unittest.IsolatedAsyncioTestCase):
