@@ -2,10 +2,16 @@
 
 All notable changes to PixelDock32 are documented in this file.
 
-## [0.6.1] - Unreleased
+## [0.7.0] - 2026-12-12
 
 ### Added
 
+- [PixelDock Connect](docs/connect.md): an optional LAN-only HTTPS port for
+  Cinema sleep. Pair devices with a five-minute, single-use code issued on the
+  Pi. Each device can start, renew or release only its own four-hour request.
+- **Advanced → Integrations** controls pairing access, revocation and Cinema
+  blackout. Regular sleep schedules, overrides and daytime brightness stay
+  independent. Active requests survive restarts.
 - **Record 5s GIF** on the dashboard captures the live preview, including
   transitions. Download the loop or save it to the library and open it in
   Pixel Studio. Recording never wakes the display or interrupts playback.
@@ -30,6 +36,8 @@ All notable changes to PixelDock32 are documented in this file.
 
 ### Upgrade
 
+- Connect is off by default. With Connect configured, retain the private
+  `data/connect/identity.pem` alongside the database in protected backups.
 - The existing Uno firmware works with this version. Flash the updated sketch
   to get the packet recovery fix.
 

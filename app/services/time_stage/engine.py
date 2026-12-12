@@ -79,6 +79,8 @@ class TimeStageEngine:
         self._ordered_last = {}
         self._started = False
         self._event_seen = {}
+        self.cinema_until = None
+        self.cinema_blackout = True
         self.set_config(config)
 
     def set_config(self, config):
@@ -102,6 +104,12 @@ class TimeStageEngine:
                 finish_date = date + timedelta(days=int(start >= end))
                 finish = _local_boundary(finish_date, sleep.get('end', '08:00'), self.zone, ending=True)
                 scheduled |= begin <= instant < finish
+        # A device can only add a sleep reason. Keep the underlying manual
+        # override and schedule intact, including their original deadlines.
+        if self.cinema_until is not None and instant.timestamp() < self.cinema_until:
+            return {'active': True, 'mode': 'cinema', 'scheduled': scheduled,
+                    'until': datetime.fromtimestamp(self.cinema_until, UTC).isoformat(),
+                    'blackout': self.cinema_blackout}
         mode = sleep.get('mode', 'auto')
         until = sleep.get('until')
         # Pure evaluation: an expired/missing deadline can never be resurrected.
@@ -110,6 +118,12 @@ class TimeStageEngine:
         return {'active': mode == 'sleep' if mode != 'auto' else scheduled,
                 'mode': mode, 'until': until if mode != 'auto' else None,
                 'scheduled': scheduled}
+
+    def brightness(self, now, daytime):
+        state = self.sleep_state(now)
+        if state.get('blackout'):
+            return 0
+        return self.config['sleep']['brightness'] if state['active'] else daytime
 
     def _normal_keys(self):
         keys = [key for key in self.config.get('scenes', list(_NORMAL)) if key in _NORMAL]

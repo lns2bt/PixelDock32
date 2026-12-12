@@ -20,6 +20,16 @@
 - `GET /api/debug/led` → LED transport debug (active transport, serial stats, last errors)
 - `POST /api/debug/led/serial-ping` → Ping round trip test Raspberry Pi ↔ Arduino UNO R3 via USB serial
 
+## PixelDock Connect
+
+The [Cinema device API](omarchy-hue.md) runs only on its own
+[optional HTTPS listener](connect.md). Device tokens are not web sessions.
+The web administrator manages devices with `GET /api/admin/integrations`,
+`PUT /api/admin/integrations` (`enabled` and `blackout`, both boolean) and
+`DELETE /api/admin/integrations/{id}`. Device times are Unix seconds.
+The effective sleep status can report `mode: "cinema"` with `blackout` and
+an ISO expiry. Stored Time-Stage settings never acquire a `cinema` mode.
+
 ## Passive transport measurement (rework)
 
 `GET /api/debug/led/metrics` (Bearer Authentication) provides host side

@@ -249,6 +249,24 @@ const fs = require('node:fs');
     for (const route of ['/advanced','/debug','/mapping','/tools']) {
       await page.goto(base + route); await page.locator('.live-header').waitFor();
     }
+    await page.goto(base + '/advanced');
+    await page.locator('#connectEnabled:not([disabled])').waitFor();
+    assert.match(await page.locator('#connectAddress').textContent(), /https:\/\/127\.0\.0\.1:/);
+    assert.ok(!await page.locator('#connectEnabled').isChecked());
+    await page.locator('#connectEnabled').check();
+    await page.locator('#connectStatus').filter({hasText:'Saved.'}).waitFor();
+    await page.locator('#connectBlackout').uncheck();
+    await page.locator('#connectStatus').filter({hasText:'Saved.'}).waitFor();
+    await page.reload();
+    await page.locator('#connectEnabled:not([disabled])').waitFor();
+    assert.ok(await page.locator('#connectEnabled').isChecked());
+    assert.ok(!await page.locator('#connectBlackout').isChecked());
+    await page.locator('#integrations summary').click();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Connect mobile overflow');
+    await screenshot('connect-mobile');
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#connectEnabled').uncheck();
+    await page.locator('#connectStatus').filter({hasText:'Saved.'}).waitFor();
     assert.deepEqual(errors,[]);
 
     // Use a real browser session here; the earlier context seeds its token on every navigation.

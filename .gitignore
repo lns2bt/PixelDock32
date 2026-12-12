@@ -5,3 +5,4 @@ __pycache__/
 pixeldock32.db
 measurements/
 data/assets/
+data/connect/

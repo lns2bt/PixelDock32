@@ -474,9 +474,7 @@ class DisplayService:
 
     async def _apply_stage_brightness(self):
         async with self.brightness_lock:
-            asleep = self.time_stage.sleep_state(self._stage_now())["active"]
-            bypass = self._stage_preview and self._stage_preview["confirm_wake"]
-            wanted = self.time_stage_config["sleep"]["brightness"] if asleep and not bypass else self._day_brightness
+            wanted = self.time_stage.brightness(self._stage_now(), self._day_brightness)
             if wanted != self._effective_brightness:
                 try:
                     await asyncio.to_thread(self.led_driver.set_brightness, wanted)
@@ -592,9 +590,7 @@ class DisplayService:
 
     def set_brightness(self, value: int):
         self._day_brightness = value
-        asleep = self.time_stage and self.time_stage.sleep_state(self._stage_now())["active"]
-        bypass = self._stage_preview and self._stage_preview["confirm_wake"]
-        effective = self.time_stage_config["sleep"]["brightness"] if asleep and not bypass else value
+        effective = self.time_stage.brightness(self._stage_now(), value) if self.time_stage else value
         self.led_driver.set_brightness(effective)
         self._effective_brightness = effective
 
@@ -872,7 +868,8 @@ class DisplayService:
                 self._was_sleeping = True
                 canvas = Canvas()
                 # The normal clock animates digits and pulses the colon every second.
-                canvas.text(wall.strftime("%H:%M"), color=parse_hex_color(self.time_stage_config["sleep"]["color"], (255, 80, 12)))
+                if not state.get("blackout"):
+                    canvas.text(wall.strftime("%H:%M"), color=parse_hex_color(self.time_stage_config["sleep"]["color"], (255, 80, 12)))
                 return self._stage_target(canvas.payload(wall, "sleep"), "sleep")
             self._was_sleeping = False
         if self._stage_preview:

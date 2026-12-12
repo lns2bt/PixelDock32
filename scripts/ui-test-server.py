@@ -3,6 +3,7 @@
 
 import os
 from pathlib import Path
+import socket
 import sys
 import tempfile
 
@@ -17,8 +18,17 @@ def main():
             ASSET_DIRECTORY=directory + "/assets", MAPPING_STATE_FILE=directory + "/mapping.json",
             SECRET_KEY="local-ui-test-only", ADMIN_USERNAME="admin", ADMIN_PASSWORD="local-ui-test-only",
         )
+        # Exercise the separate HTTPS service on loopback with an ephemeral
+        # identity. Never load a real Connect key or bind to a LAN interface.
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            os.environ.update(CONNECT_BIND="127.0.0.1/32", CONNECT_PORT=str(sock.getsockname()[1]),
+                              CONNECT_DIRECTORY=directory + "/connect")
         import app.main as app_main
+        from app.connect import initialize
         import uvicorn
+
+        initialize(app_main.settings)
 
         class ExternalFixture:
             def __init__(self, settings):

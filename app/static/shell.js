@@ -141,14 +141,16 @@
   const sleepButton = document.createElement('button'); sleepButton.type = 'button'; sleepButton.id = 'shellSleep';
   sleepButton.textContent = '☾'; sleepButton.disabled = true; sleepButton.setAttribute('aria-label','Toggle sleep mode');
   sleepButton.setAttribute('aria-pressed','false'); actions.insertBefore(sleepButton, matrixToggle);
-  let sleepActive = false, sleepRevision = 0, savingSleep = false;
+  let sleepActive = false, cinemaActive = false, sleepRevision = 0, savingSleep = false;
   function showSleep(stage) {
     sleepActive = stage.sleep.active;
+    cinemaActive = stage.sleep.mode === 'cinema';
     sleepButton.setAttribute('aria-pressed',String(sleepActive));
-    sleepButton.title = `${sleepActive?'Sleep mode':'Awake'} · ${stage.sleep.mode==='auto'?'Automatic':'Manual'}${stage.sleep.until?' until '+new Date(stage.sleep.until).toLocaleString('en-GB',{timeZone:stage.timezone || 'UTC'}):''} · ${stage.timezone || 'UTC'}`;
+    sleepButton.title = `${sleepActive?'Sleep mode':'Awake'} · ${cinemaActive?'Cinema':stage.sleep.mode==='auto'?'Automatic':'Manual'}${stage.sleep.until?' until '+new Date(stage.sleep.until).toLocaleString('en-GB',{timeZone:stage.timezone || 'UTC'}):''} · ${stage.timezone || 'UTC'}`;
     sleepButton.disabled = false;
   }
   sleepButton.onclick = async () => {
+    if (cinemaActive) { toast('Stop Cinema on the paired device or disable it under Advanced → Integrations.'); return; }
     if (sleepActive && !confirm('Turn off sleep mode now? The normal brightness and playlist become active again.')) return;
     sleepButton.disabled = savingSleep = true;
     try {

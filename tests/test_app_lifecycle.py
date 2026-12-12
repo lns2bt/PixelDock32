@@ -10,14 +10,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.api.deps import get_current_user
 from app.config import Settings
 import app.main as main
-from app.models import DisplayPreference
+from app.models import ConnectDevice, ConnectSettings, DisplayPreference
 
 
 class AppLifecycleTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.settings = Settings(_env_file=None, led_transport="mock", dht_enabled=False, mapping_state_file=str(Path(directory.name) / "mapping.json"), asset_directory=str(Path(directory.name) / "assets"))
+        self.settings = Settings(_env_file=None, led_transport="mock", dht_enabled=False, connect_bind="",
+                                 mapping_state_file=str(Path(directory.name) / "mapping.json"), asset_directory=str(Path(directory.name) / "assets"))
         self.engine = create_async_engine("sqlite+aiosqlite:///:memory:")
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False)
         self.external = Mock(cache={}, start=AsyncMock(), stop=AsyncMock(), _tasks=[], _running=False, settings=self.settings)
@@ -67,6 +68,23 @@ class AppLifecycleTests(unittest.IsolatedAsyncioTestCase):
         async with main.lifespan(main.app):
             driver = main.app.state.display_service.led_driver
             self.assertEqual(driver.get_debug_snapshot(poll=False)['brightness'],0)
+
+    async def test_restart_during_cinema_starts_black_even_before_network_is_ready(self):
+        async with self.engine.begin() as conn:
+            await conn.run_sync(main.Base.metadata.create_all)
+        async with self.sessions() as db:
+            db.add(ConnectSettings(id=1, enabled=True, blackout=True))
+            db.add(ConnectDevice(id="panel", name="Hue", token_digest="unused", last_seen=0,
+                                 sleep_until=int(self.wall.timestamp()) + 3600))
+            await db.commit()
+        async with main.lifespan(main.app):
+            display = main.app.state.display_service
+            self.assertIsNone(main.app.state.connect_url)
+            self.assertEqual(display.led_driver.settings.led_brightness, 0)
+            self.assertTrue(display.is_sleeping())
+            self.wall = self.wall.replace(hour=13)
+            await display._apply_stage_brightness()
+            self.assertEqual(display.led_driver.get_debug_snapshot(poll=False)["brightness"], self.settings.led_brightness)
 
     async def test_restart_at_night_initializes_driver_dim_and_retains_day_value(self):
         self.wall = self.wall.replace(hour=3)

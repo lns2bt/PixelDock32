@@ -9,9 +9,11 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import auth, debug, display, modules, assets, time_stage, bitcoin, weather
+from app.api import auth, debug, display, modules, assets, time_stage, bitcoin, weather, integrations
 from app.config import get_settings
+from app.connect import listener
 from app.database import SessionLocal, Base, engine
+from app.services.connect import cinema_policy
 from app.services.display import DisplayService, DisplaySleepingError
 from app.services.external_data import ExternalDataService
 from app.services.led_driver import LEDDriver
@@ -43,11 +45,13 @@ async def lifespan(app: FastAPI):
             if brightness is not None and 0 <= brightness.value <= 255:
                 day_brightness = brightness.value
             stage_config = await load_or_migrate(db, settings)
+            cinema_until, blackout = await cinema_policy(db)
 
         ext_service = ExternalDataService(settings)
         # Driver initialization itself sends a brightness command to the Uno.
-        asleep = TimeStageEngine(stage_config).sleep_state(datetime.now(timezone.utc))["active"]
-        initial = stage_config["sleep"]["brightness"] if asleep else day_brightness
+        policy = TimeStageEngine(stage_config)
+        policy.cinema_until, policy.cinema_blackout = cinema_until, blackout
+        initial = policy.brightness(datetime.now(timezone.utc), day_brightness)
         runtime_settings = settings.model_copy(update={"led_brightness": initial})
         led_driver = await asyncio.to_thread(LEDDriver, runtime_settings)
         mapper = LEDMapper(settings)
@@ -69,9 +73,11 @@ async def lifespan(app: FastAPI):
         app.state.external_data_service = ext_service
         app.state.display_service = display_service
         display_service.configure_time_stage(stage_config)
+        display_service.time_stage.cinema_until, display_service.time_stage.cinema_blackout = cinema_until, blackout
         await ext_service.start()
         await display_service.start()
-        yield
+        async with listener(app, settings):
+            yield
     finally:
         try:
             if display_service is not None:
@@ -107,6 +113,7 @@ app.include_router(assets.router)
 app.include_router(time_stage.router)
 app.include_router(bitcoin.router)
 app.include_router(weather.router)
+app.include_router(integrations.router)
 
 static_dir = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=static_dir), name="static")

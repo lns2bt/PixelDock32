@@ -129,6 +129,9 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.75rem; max-height
 .mini-item:first-child { border-top:0; }
 .mini-item.playing { background:var(--mint-soft); border-radius:var(--radius-sm); padding-left:.6rem; padding-right:.6rem; }
 .mini-item strong { font-weight:600; }
+#integrations { overflow-wrap:anywhere; scroll-margin-top:210px; }
+#integrations .mini-list { margin-bottom:1rem; }
+#connectStatus:empty { display:none; }
 
 /* -- playlist ----------------------------------------------------------- */
 .playlist-help { display:flex; flex-wrap:wrap; gap:.6rem 1.3rem; color:var(--muted); font-size:.8rem; }

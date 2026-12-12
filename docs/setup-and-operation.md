@@ -49,6 +49,8 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Then open on the LAN: `http://<raspberrypi-ip>:8000`
 
+For an optional, separate Cinema-only HTTPS port, see [PixelDock Connect](connect.md).
+
 
 ## Arduino UNO R3 as LED co-processor (recommended)
 

@@ -15,13 +15,38 @@
     <header>
       <p class="kicker">BACKSTAGE</p>
       <h1>Advanced &amp; Diagnostics</h1>
-      <p class="muted">Display diagnostics and web account settings.</p>
+      <p class="muted">Display diagnostics, integrations and web account settings.</p>
     </header>
     <div class="asset-grid">
       <a class="panel link-panel" href="/debug"><h2>Diagnosis</h2><p>Transport, sensors and targeted test patterns. Some tests change the display.</p></a>
       <a class="panel link-panel" href="/mapping"><h2>LED mapping</h2><p>Correct wiring, orientation and individual pixels.</p></a>
       <a class="panel link-panel" href="/tools"><h2>More tools</h2><p>Previous drawing and preview tools.</p></a>
     </div>
+    <section id="integrations" class="panel" aria-labelledby="connectHeading">
+      <div class="section-heading">
+        <div><p class="kicker">PixelDock Connect</p><h2 id="connectHeading">Integrations</h2></div>
+        <button id="refreshConnect" type="button">Refresh</button>
+      </div>
+      <p class="muted">Paired devices can start and stop their own Cinema sleep only. The regular sleep schedule and manual settings still apply afterwards.</p>
+      <p id="connectAddress" class="muted"></p>
+      <div class="form-actions">
+        <label class="check"><input type="checkbox" id="connectEnabled" disabled>Enable Cinema integration</label>
+        <label class="check"><input type="checkbox" id="connectBlackout" disabled>Completely dark during Cinema</label>
+      </div>
+      <p class="muted">Turn off “Completely dark” to show the regular night clock. Cinema requests expire after four hours unless renewed.</p>
+      <div class="mini-list" id="connectDevices"></div>
+      <details>
+        <summary>Set up &amp; pair a device</summary>
+        <p>Run these commands from the PixelDock32 project directory on the Pi or over trusted SSH.</p>
+        <ol>
+          <li>First setup only: set <code>CONNECT_BIND</code> in <code>.env</code> to the Pi’s LAN address and network prefix (e.g. <code>192.168.1.23/24</code>). Run <code>.venv/bin/python -m app.connect init</code> and restart PixelDock32.</li>
+          <li>Refresh this page and enable Cinema integration.</li>
+          <li>Run <code>.venv/bin/python -m app.connect pair "Omarchy Hue"</code>.</li>
+          <li>In the panel, verify the SHA-256 fingerprint against the terminal before entering the single-use code. It expires in five minutes. Refresh to see the new device.</li>
+        </ol>
+      </details>
+      <p id="connectStatus" role="status"></p>
+    </section>
     <section class="panel" aria-labelledby="webPasswordHeading">
       <h2 id="webPasswordHeading">Web password</h2>
       <p class="muted" id="passwordHelp">Use at least 12 characters and no more than 72 UTF-8 bytes. Changing the password signs out all PixelDock32 web sessions.</p>

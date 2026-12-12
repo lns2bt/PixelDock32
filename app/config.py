@@ -1,4 +1,5 @@
 from functools import lru_cache
+from ipaddress import IPv4Interface, IPv4Network
 import json
 from typing import Annotated
 
@@ -12,6 +13,9 @@ class Settings(BaseSettings):
     app_name: str = "PixelDock32"
     app_host: str = "0.0.0.0"
     app_port: int = 8000
+    connect_bind: str = ""
+    connect_port: int = Field(default=8443, ge=1024, le=65535)
+    connect_directory: str = "data/connect"
 
     secret_key: str = ""
     access_token_expire_minutes: int = 720
@@ -70,6 +74,17 @@ class Settings(BaseSettings):
     led_gamma: float = Field(default=2.2, ge=1.0, le=3.0)
     led_temporal_dither: bool = False
     asset_directory: str = "data/assets"
+
+    @field_validator("connect_bind")
+    @classmethod
+    def private_interface(cls, value):
+        if not value:
+            return ""
+        interface = IPv4Interface(value)
+        networks = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8")
+        if not any(interface.network.subnet_of(IPv4Network(net)) for net in networks):
+            raise ValueError("CONNECT_BIND requires a private IPv4 address and LAN prefix")
+        return str(interface)
 
     @property
     def session_signing_configured(self) -> bool:

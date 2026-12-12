@@ -40,10 +40,11 @@
     const sleep = status.sleep || {};
     const zone = data.config?.timezone || status.timezone || original?.timezone || 'UTC';
     const deadline = sleep.until ? new Date(sleep.until).toLocaleString('en-GB', {timeZone:zone}) : '—';
-    const rows = [['Display', sleep.active ? 'Sleep mode' : status.active ? 'Clock active' : 'Playlist / ready'], ['Sleep control', ({auto:'Automatic', sleep:'Sleep', wake:'Awake'})[sleep.mode] || '—'], [sleep.mode === 'auto' ? 'Next schedule change' : 'Override ends', deadline], ['Next clock in', status.next_clock_seconds == null ? '—' : `${Math.round(status.next_clock_seconds)} s`], ['Items until next clock', status.entries_remaining ?? '—']];
+    const rows = [['Display', sleep.active ? 'Sleep mode' : status.active ? 'Clock active' : 'Playlist / ready'], ['Sleep control', ({auto:'Automatic', sleep:'Sleep', wake:'Awake', cinema:'Cinema'})[sleep.mode] || '—'], [sleep.mode === 'auto' ? 'Next schedule change' : 'Override ends', deadline], ['Next clock in', status.next_clock_seconds == null ? '—' : `${Math.round(status.next_clock_seconds)} s`], ['Items until next clock', status.entries_remaining ?? '—']];
     $('timeStageStatus').replaceChildren(...rows.map(([name, value]) => { const div = document.createElement('div'), label = document.createElement('small'), strong = document.createElement('strong'); label.textContent = name; strong.textContent = plain(value); div.append(label, strong); return div; }));
     const next = sleep.mode !== 'auto' ? 'returns to automatic mode' : sleep.active ? 'wakes' : 'sleeps';
     $('sleepStatus').textContent = `${sleep.active ? 'Sleeping' : 'Awake'} · ${sleep.mode === 'auto' ? 'daily schedule' : 'temporary override'}${sleep.until ? ` · ${next}: ${deadline}` : ' · no scheduled change'} · ${zone}`;
+    if (sleep.mode === 'cinema') $('sleepStatus').textContent = `Cinema · ${sleep.blackout ? 'completely dark' : 'night clock'} · expires ${deadline} · ${zone}. Manage under Advanced → Integrations.`;
     $('timeStageRawStatus').textContent = JSON.stringify(status, null, 2);
     $('astronomyInfo').replaceChildren();
     const sky = data.astronomy || {};

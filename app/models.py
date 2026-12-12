@@ -31,6 +31,27 @@ class DisplayPreference(Base):
     value: Mapped[int] = mapped_column(Integer)
 
 
+class ConnectSettings(Base):
+    __tablename__ = "connect_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    blackout: Mapped[bool] = mapped_column(Boolean, default=True)
+    pairing_digest = mapped_column(String(64), nullable=True)
+    pairing_until = mapped_column(Integer, nullable=True)
+    pairing_name = mapped_column(String(64), nullable=True)
+
+
+class ConnectDevice(Base):
+    __tablename__ = "connect_devices"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(64))
+    token_digest: Mapped[str] = mapped_column(String(64), unique=True)
+    last_seen: Mapped[int] = mapped_column(Integer)
+    sleep_until = mapped_column(Integer, nullable=True)
+
+
 class TimeStagePreference(Base):
     __tablename__ = "time_stage_preferences"
 

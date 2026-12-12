@@ -15,6 +15,7 @@
 - **Show:** [Clocks](docs/time-stage.md), [weather](docs/weather-stage.md), [Bitcoin](docs/bitcoin-stage.md) and pixel animations.
 - **Create:** Draw sprites, edit GIFs or [record a five-second loop](docs/gif-editing.md#record-the-live-display) from the dashboard.
 - **Control:** Arrange playlists, preview scenes, set brightness and schedule sleep from your browser.
+- **Connect:** Let a [paired Cinema control](docs/connect.md) darken the display during a film without sharing web credentials.
 
 ![Three rendered LED scenes: Aquarium clock, Aurora animation and current weather](docs/media/scenes.webp)
 

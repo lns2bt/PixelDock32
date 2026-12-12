@@ -58,7 +58,7 @@
       if (source === 'module' && row) {
         const next = byId[slot?.next];
         $('nowNext').textContent = next && next.id !== row.id ? `Next in playlist: ${next.name}` : '';
-      } else $('nowNext').textContent = display.time_stage?.sleep?.active ? 'The display is sleeping.' : '';
+      } else $('nowNext').textContent = display.time_stage?.sleep?.mode === 'cinema' ? 'Cinema is active.' : display.time_stage?.sleep?.active ? 'The display is sleeping.' : '';
       document.querySelectorAll('#dashboardModules .mini-item').forEach(item => item.classList.toggle('playing', source === 'module' && Number(item.dataset.id) === row?.id));
       clearInterval(nowTimer); nowTimer = setInterval(renderNow, 500); renderNow();
       $('btcValue').textContent = data.btc_eur == null ? '—' : new Intl.NumberFormat('en-GB', { style:'currency', currency:'EUR', maximumFractionDigits:0 }).format(data.btc_eur);
