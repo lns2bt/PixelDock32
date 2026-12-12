@@ -134,8 +134,6 @@ async def set_sleep(payload: SleepRequest, request: Request, db=Depends(get_db))
     service = _display(request)
     # Read-modify-write under the same lock as ordinary preference writes.
     async with service.brightness_lock:
-        if payload.mode == "wake" and service.time_stage_status()["sleep"]["mode"] == "cinema":
-            raise HTTPException(409, "Cinema is active. Stop Cinema or disable it under Advanced → Integrations.")
         config = await _config(db, service)
         now = datetime.now(ZoneInfo(config["timezone"]))
         until = None

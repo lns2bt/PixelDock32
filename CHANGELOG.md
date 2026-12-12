@@ -2,6 +2,16 @@
 
 All notable changes to PixelDock32 are documented in this file.
 
+## [0.8.0] - 2026-12-12
+
+### Changed
+
+- Manual wake and sleep now take priority over Cinema, including automatic
+  renewals. The header moon button and **Time-Stage → Wake up** work during
+  Cinema. Select **Automatic** to resume an active Cinema request early.
+- Existing manual overrides take effect immediately on upgrade. A pending
+  wake override can bring the display back to daytime brightness at startup.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added

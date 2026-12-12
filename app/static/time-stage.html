@@ -74,7 +74,7 @@
         <p id="sleepPlan" class="muted"></p>
         <p id="sleepStatus" role="status" class="muted"></p>
         <div class="form-actions sleep-actions"><button type="button" data-sleep-mode="sleep" id="sleepNow">☾ Sleep now</button><button type="button" data-sleep-mode="wake" id="wakeNow">☀ Wake up</button><button type="button" data-sleep-mode="auto" id="sleepAuto">Automatic</button><button type="button" data-sleep-mode="sleep" data-minutes="120" id="sleepTwoHours">Sleep for 2 hours</button></div>
-        <p class="muted">These buttons work immediately. Manual exceptions end at the next scheduled change or after the chosen duration. The schedule itself only changes with “Save”.</p>
+        <p class="muted">Manual controls override Cinema and the schedule until the next scheduled change or the chosen duration ends. “Automatic” restores any active Cinema request or the regular schedule. Only “Save” changes the schedule.</p>
       </section>
       <section class="panel" data-tab="events" aria-labelledby="eventsHeading">
         <h2 id="eventsHeading">Events</h2><p class="muted">Each category has its own scenes and duration: magic moments 6–60 seconds, sky ceremonies 30–60 seconds. Switch a category off to disable it; at least one scene stays selected.</p><div id="eventList" class="event-list"></div>

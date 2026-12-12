@@ -184,7 +184,6 @@ class ConnectTests(unittest.IsolatedAsyncioTestCase):
             self.display.set_manual_text("NO", 10)
         self.display.set_brightness(23)
         self.driver.set_brightness.assert_called_with(0)
-        self.assertEqual((await self.admin.post("/api/time-stage/sleep", json={"mode": "wake"})).status_code, 409)
         await self.configure(blackout=False)
         frame, _ = await self.display._get_next_frame()
         self.assertTrue(any(map(any, frame)))
@@ -202,6 +201,48 @@ class ConnectTests(unittest.IsolatedAsyncioTestCase):
         await self.display._get_next_frame()
         self.driver.set_brightness.assert_called_with(23)
         self.assertFalse(self.display.is_sleeping())
+
+    async def test_admin_wake_survives_renewal_until_automatic_or_expiry(self):
+        await self.configure()
+        headers = await self.pair()
+        await self.send(headers, True)
+        await self.display._apply_stage_brightness()
+        self.driver.set_brightness.assert_called_with(0)
+
+        sleep = "/api/time-stage/sleep"
+        result = await self.admin.post(sleep, json={"mode": "wake"})
+        self.assertEqual(result.status_code, 200)
+        override = result.json()["sleep"]
+        self.assertEqual(override["mode"], "wake")
+        self.assertFalse(override["active"])
+        await self.send(headers, True)
+        self.assertEqual(self.display.time_stage_status()["sleep"], override)
+        await self.display._apply_stage_brightness()
+        self.driver.set_brightness.assert_called_with(14)
+
+        automatic = await self.admin.post(sleep, json={"mode": "auto"})
+        self.assertEqual(automatic.json()["sleep"]["mode"], "cinema")
+        await self.display._apply_stage_brightness()
+        self.driver.set_brightness.assert_called_with(0)
+
+        timed = await self.admin.post(sleep, json={"mode": "wake", "minutes": 30})
+        deadline = datetime.fromisoformat(timed.json()["sleep"]["until"])
+        self.display._stage_now = lambda: deadline - timedelta(seconds=1)
+        self.assertFalse(self.display.is_sleeping())
+        self.display._stage_now = lambda: deadline
+        self.assertEqual(self.display.time_stage_status()["sleep"]["mode"], "cinema")
+
+    async def test_admin_sleep_uses_night_clock_even_when_cinema_requests_blackout(self):
+        await self.configure()
+        headers = await self.pair()
+        result = await self.admin.post("/api/time-stage/sleep", json={"mode": "sleep", "minutes": 120})
+        override = result.json()["sleep"]
+        self.assertEqual(override["mode"], "sleep")
+        for active in (True, False):
+            await self.send(headers, active)
+            self.assertEqual(self.display.time_stage_status()["sleep"], override)
+            await self.display._apply_stage_brightness()
+            self.driver.set_brightness.assert_called_with(1)
 
     async def test_restore_during_nightly_schedule_does_not_wake(self):
         await self.configure()

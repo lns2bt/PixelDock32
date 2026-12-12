@@ -44,7 +44,7 @@
     $('timeStageStatus').replaceChildren(...rows.map(([name, value]) => { const div = document.createElement('div'), label = document.createElement('small'), strong = document.createElement('strong'); label.textContent = name; strong.textContent = plain(value); div.append(label, strong); return div; }));
     const next = sleep.mode !== 'auto' ? 'returns to automatic mode' : sleep.active ? 'wakes' : 'sleeps';
     $('sleepStatus').textContent = `${sleep.active ? 'Sleeping' : 'Awake'} · ${sleep.mode === 'auto' ? 'daily schedule' : 'temporary override'}${sleep.until ? ` · ${next}: ${deadline}` : ' · no scheduled change'} · ${zone}`;
-    if (sleep.mode === 'cinema') $('sleepStatus').textContent = `Cinema · ${sleep.blackout ? 'completely dark' : 'night clock'} · expires ${deadline} · ${zone}. Manage under Advanced → Integrations.`;
+    if (sleep.mode === 'cinema') $('sleepStatus').textContent = `Cinema · ${sleep.blackout ? 'completely dark' : 'night clock'} · expires ${deadline} · ${zone}. Select “Wake up” to override Cinema.`;
     $('timeStageRawStatus').textContent = JSON.stringify(status, null, 2);
     $('astronomyInfo').replaceChildren();
     const sky = data.astronomy || {};

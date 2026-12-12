@@ -36,6 +36,8 @@ Content-Type: application/json
 - `200 {"ok":true,"active":true}` confirms **this device’s request**. Repeating
   `true` resets the four-hour expiry. `false` releases only this device; the
   response echoes `false` even if the night schedule keeps the display asleep.
+  Manual sleep and wake on PixelDock32 take priority over all Cinema requests,
+  including renewals. Keep syncing the desired state as usual.
 - Keep Hue independent: short timeout, non-blocking warning, retry only the
   latest desired state with backoff. `401` invalid/disabled/revoked; `403`
   outside LAN; `422` invalid JSON fields; `429` respect `Retry-After`.

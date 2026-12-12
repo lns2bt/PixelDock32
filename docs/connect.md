@@ -26,10 +26,17 @@ in DHCP and use its actual IPv4 prefix; only peers on that subnet are accepted.
    shows the URL, certificate fingerprint and a five-minute, single-use code.
    Verify the fingerprint in the panel **before** sending the code. A new
    code cancels the previous one. Refresh **Integrations** to see paired devices.
-4. Start and stop Cinema from the paired client. During Cinema, the dashboard
-   shows the sleep reason. A manual wake is blocked. Stopping Cinema releases
-   only that device's request; the current schedule and manual override still
-   apply. A lost stop request expires four hours after the last renewal.
+4. Start and stop Cinema from the paired client. Stopping Cinema releases only
+   that device's request. A lost stop request expires four hours after the last
+   renewal.
+
+## Override Cinema on PixelDock32
+
+Use the moon button in the header or **Time-Stage → Wake up** to wake the
+display without stopping Cinema on the paired device. Manual wake and sleep
+take priority over Cinema, including renewals, until the next schedule change
+or the selected duration ends. Select **Automatic** to end the override early.
+PixelDock32 then follows any active Cinema request, otherwise the daily schedule.
 
 ## Access and recovery
 

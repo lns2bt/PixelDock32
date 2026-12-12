@@ -104,20 +104,18 @@ class TimeStageEngine:
                 finish_date = date + timedelta(days=int(start >= end))
                 finish = _local_boundary(finish_date, sleep.get('end', '08:00'), self.zone, ending=True)
                 scheduled |= begin <= instant < finish
-        # A device can only add a sleep reason. Keep the underlying manual
-        # override and schedule intact, including their original deadlines.
+        # A manual decision takes priority even when a device renews its lease.
+        # Keep the lease intact so Automatic can resume it immediately.
+        mode = sleep.get('mode', 'auto')
+        until = sleep.get('until')
+        if mode in ('sleep', 'wake') and until is not None and _aware(until) > instant:
+            return {'active': mode == 'sleep', 'mode': mode, 'until': until,
+                    'scheduled': scheduled}
         if self.cinema_until is not None and instant.timestamp() < self.cinema_until:
             return {'active': True, 'mode': 'cinema', 'scheduled': scheduled,
                     'until': datetime.fromtimestamp(self.cinema_until, UTC).isoformat(),
                     'blackout': self.cinema_blackout}
-        mode = sleep.get('mode', 'auto')
-        until = sleep.get('until')
-        # Pure evaluation: an expired/missing deadline can never be resurrected.
-        if mode != 'auto' and (until is None or _aware(until) <= instant):
-            mode, until = 'auto', None
-        return {'active': mode == 'sleep' if mode != 'auto' else scheduled,
-                'mode': mode, 'until': until if mode != 'auto' else None,
-                'scheduled': scheduled}
+        return {'active': scheduled, 'mode': 'auto', 'until': None, 'scheduled': scheduled}
 
     def brightness(self, now, daytime):
         state = self.sleep_state(now)

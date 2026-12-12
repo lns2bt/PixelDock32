@@ -150,8 +150,9 @@
     sleepButton.disabled = false;
   }
   sleepButton.onclick = async () => {
-    if (cinemaActive) { toast('Stop Cinema on the paired device or disable it under Advanced → Integrations.'); return; }
-    if (sleepActive && !confirm('Turn off sleep mode now? The normal brightness and playlist become active again.')) return;
+    if (sleepActive && !confirm(cinemaActive
+      ? 'Wake the display now? This overrides Cinema until the next schedule change or until you select Automatic.'
+      : 'Turn off sleep mode now? The normal brightness and playlist become active again.')) return;
     sleepButton.disabled = savingSleep = true;
     try {
       const result = await api('/api/time-stage/sleep',{method:'POST',body:JSON.stringify({mode:sleepActive?'wake':'sleep'})});
