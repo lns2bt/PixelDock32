@@ -111,9 +111,13 @@ all presets and transitions without hardware.
 - Header with a round-LED live preview, “on air” name and slot progress;
   brightness, sleep and preview toggle stay in reach. Desktop shows the full
   navigation; phones get a bottom tab bar (Home, Playlist, Clock, Studio, More).
-- **Home** is a control centre: now playing with progress and *Next*, live
-  tiles with freshness/offline hints, up-next list and a quick message.
+- **Home** shows playback progress, the predicted next playlist item, live
+  data with freshness and offline indicators, active modules and a quick message.
+  [Record a five-second GIF](gif-editing.md#record-the-live-display) to share
+  the current scene or edit it in Pixel Studio.
 - **Playlist** rows are compact: kind icon, chips (duration, shuffle, priority),
   an *Active* switch that saves immediately, and an *Edit* panel whose save bar
   appears only while editing.
+  Priority inserts wait for a slot boundary. Between two priority inserts,
+  the scheduler runs a regular or shuffle slot to keep the playlist moving.
 - Pages declare `en-GB`, so time fields use the 24-hour format.

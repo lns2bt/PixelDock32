@@ -5,7 +5,11 @@
   if (!token && location.pathname !== '/login') { location.replace('/login'); return; }
   const api = async (path, options = {}) => {
     const response = await fetch(path, { ...options, headers: { Authorization: `Bearer ${token}`, ...(options.body && typeof options.body === 'string' ? { 'Content-Type': 'application/json' } : {}), ...options.headers }, signal: options.signal || AbortSignal.timeout(10000) });
-    if (response.status === 401) { localStorage.removeItem('token'); location.replace('/login'); throw new Error('Please register again'); }
+    if (response.status === 401) {
+      if (localStorage.getItem('token') === token) localStorage.removeItem('token');
+      location.replace('/login'); throw new Error('Please log in again.');
+    }
+    if (response.ok && response.headers.get('Content-Type') === 'image/gif') return response.blob();
     const data = await response.json();
     if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : `Request failed (${response.status})`);
     return data;
@@ -137,17 +141,27 @@
   const sleepButton = document.createElement('button'); sleepButton.type = 'button'; sleepButton.id = 'shellSleep';
   sleepButton.textContent = '☾'; sleepButton.disabled = true; sleepButton.setAttribute('aria-label','Toggle sleep mode');
   sleepButton.setAttribute('aria-pressed','false'); actions.insertBefore(sleepButton, matrixToggle);
-  let sleepActive = false;
+  let sleepActive = false, sleepRevision = 0, savingSleep = false;
+  function showSleep(stage) {
+    sleepActive = stage.sleep.active;
+    sleepButton.setAttribute('aria-pressed',String(sleepActive));
+    sleepButton.title = `${sleepActive?'Sleep mode':'Awake'} · ${stage.sleep.mode==='auto'?'Automatic':'Manual'}${stage.sleep.until?' until '+new Date(stage.sleep.until).toLocaleString('en-GB',{timeZone:stage.timezone || 'UTC'}):''} · ${stage.timezone || 'UTC'}`;
+    sleepButton.disabled = false;
+  }
   sleepButton.onclick = async () => {
     if (sleepActive && !confirm('Turn off sleep mode now? The normal brightness and playlist become active again.')) return;
-    sleepButton.disabled = true;
+    sleepButton.disabled = savingSleep = true;
     try {
       const result = await api('/api/time-stage/sleep',{method:'POST',body:JSON.stringify({mode:sleepActive?'wake':'sleep'})});
+      showSleep(result);
       const until = result.sleep?.until;
       const zone = result.timezone || 'UTC';
       toast(`${result.sleep?.active ? 'Sleep' : 'Awake'} override${until ? ' until '+new Date(until).toLocaleString('en-GB',{timeZone:zone})+' · '+zone : ''}. Then automatic mode.`);
       lastStatus = 0;
-    } catch (error) {toast(error.message,true);} finally {sleepButton.disabled=false;}
+    } catch (error) {toast(error.message,true);} finally {
+      sleepRevision++;
+      sleepButton.disabled = savingSleep = false;
+    }
   };
   const here = location.pathname;
   document.querySelectorAll('.retro-nav a, .tabbar a, .sheet a').forEach(link => {
@@ -168,19 +182,17 @@
           matrix(canvas, pixels);
         }
         if (Date.now() - lastStatus > 5000) {
+          const revision = sleepRevision;
           const status = await api('/api/debug/status'); lastStatus = Date.now();
           hardwareOnline = status.led_transport?.transport !== 'serial' || !!status.led_transport?.serial?.connected;
           document.querySelector('.live-dot').classList.toggle('online', hardwareOnline);
           document.getElementById('previewConnection').textContent = hardwareOnline ? 'LIVE · PREVIEW' : 'PREVIEW · UNO OFFLINE';
           if (Date.now() - namesUpdated > 30000) {
             const rows = await api('/api/modules'); moduleNames = Object.fromEntries(rows.map(row => [row.key,row.name])); namesUpdated = Date.now();
+            window.dispatchEvent(new CustomEvent('pixeldock-modules', { detail:rows }));
           }
           const stage = status.display.time_stage;
-          if (stage?.sleep) {
-            sleepActive = stage.sleep.active; sleepButton.disabled = false;
-            sleepButton.setAttribute('aria-pressed',String(sleepActive));
-            sleepButton.title = `${sleepActive?'Sleep mode':'Awake'} · ${stage.sleep.mode==='auto'?'Automatic':'Manual'}${stage.sleep.until?' until '+new Date(stage.sleep.until).toLocaleString('en-GB',{timeZone:stage.timezone || 'UTC'}):''} · ${stage.timezone || 'UTC'}`;
-          }
+          if (stage?.sleep && revision === sleepRevision && !savingSleep) showSleep(stage);
           document.getElementById('onAir').textContent = status.display.last_source === 'module' ? moduleNames[status.display.last_module] || 'Playlist' : status.display.last_source === 'manual' ? 'Message/drawing' : status.display.last_source === 'bitcoin-preview' ? 'Bitcoin · LED Preview' : status.display.last_source === 'weather-preview' ? 'Weather · LED preview' : status.display.last_source === 'time-stage-preview' ? 'Time Stage · LED preview' : status.display.last_source === 'sleep' ? 'Time-Stage · Sleep mode' : status.display.last_source.startsWith('time-stage') ? 'Time-Stage' : status.display.last_source === 'idle' ? 'Pause' : 'Test pattern';
           const slot = status.display.playlist, bar = document.getElementById('onAirProgress');
           if (bar) {
@@ -196,5 +208,5 @@
     }
     setTimeout(poll, matrixExpanded && !document.hidden ? 200 : 1000); // No pixel polling for a collapsed matrix.
   }
-  if (token) poll();
+  if (token) window.addEventListener('DOMContentLoaded', poll, { once:true });
 })();

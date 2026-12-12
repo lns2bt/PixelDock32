@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
 import unittest
@@ -20,6 +21,9 @@ class AppLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.engine = create_async_engine("sqlite+aiosqlite:///:memory:")
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False)
         self.external = Mock(cache={}, start=AsyncMock(), stop=AsyncMock(), _tasks=[], _running=False, settings=self.settings)
+        self.wall = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
+        self.enterContext(patch.object(main, "datetime")).now.side_effect = lambda zone: self.wall.astimezone(zone)
+        self.enterContext(patch.object(main.DisplayService, "_stage_now", side_effect=lambda: self.wall))
         for name, replacement in (("settings", self.settings), ("engine", self.engine), ("SessionLocal", self.sessions)):
             patcher = patch.object(main, name, replacement)
             patcher.start()
@@ -63,3 +67,14 @@ class AppLifecycleTests(unittest.IsolatedAsyncioTestCase):
         async with main.lifespan(main.app):
             driver = main.app.state.display_service.led_driver
             self.assertEqual(driver.get_debug_snapshot(poll=False)['brightness'],0)
+
+    async def test_restart_at_night_initializes_driver_dim_and_retains_day_value(self):
+        self.wall = self.wall.replace(hour=3)
+        self.settings.led_brightness = 14
+        async with main.lifespan(main.app):
+            display = main.app.state.display_service
+            self.assertEqual(display.led_driver.settings.led_brightness, 1)
+            self.assertEqual(display.day_brightness, 14)
+            self.wall = self.wall.replace(hour=12)
+            await display._apply_stage_brightness()
+            self.assertEqual(display.led_driver.get_debug_snapshot(poll=False)['brightness'], 14)

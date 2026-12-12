@@ -46,6 +46,14 @@ class BitcoinApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(response.json()['demo'])
         self.assertEqual(await self.settings(),before);self.display.preview_bitcoin.assert_not_called()
 
+    async def test_demo_uses_matching_metadata_and_selected_fee_level(self):
+        self.display.cache_provider.return_value = {'btc_block_details_height': 900000}
+        response = await self.client.post('/api/bitcoin/preview', json={
+            'module_id': self.id, 'demo': True,
+            'settings': {'bitcoin_infos': ['age', 'fees'], 'bitcoin_fee_level': 'fastestFee'},
+        })
+        self.assertEqual([entry['value'] for entry in response.json()['info']], ['7MIN', '5'])
+
     async def test_physical_uses_live_data_and_preserves_persisted_settings(self):
         before=await self.settings()
         response=await self.client.post('/api/bitcoin/preview',json={'module_id':self.id,'physical':True,'info':'sats','style':'orbit'})

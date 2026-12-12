@@ -7,16 +7,33 @@
   <section class="panel now-card" aria-labelledby="nowName">
     <div class="now-head">
       <div><p class="kicker">Now playing</p><h2 id="nowName">—</h2><div class="now-meta"><span class="chip mint" id="nowKind">Connecting</span><span id="nowNext"></span></div></div>
-      <div class="form-actions"><button type="button" id="skipNow" class="primary" disabled>⏭ Next</button><a class="button" href="/modules">Edit playlist</a></div>
+      <div class="form-actions">
+        <button type="button" id="skipNow" class="primary" disabled>⏭ Next</button>
+        <button type="button" id="recordGif" aria-controls="clipResult">Record 5s GIF</button>
+        <a class="button" href="/modules">Edit playlist</a>
+      </div>
     </div>
     <div><div class="progress" aria-hidden="true"><i id="nowProgress"></i></div><div class="now-time"><span id="nowElapsed">0:00</span><span id="nowRemaining"></span></div></div>
+    <div id="clipResult" class="clip-result" hidden>
+      <img id="clipPreview" class="matrix-canvas" width="320" height="80" alt="Five-second display recording">
+      <div class="clip-actions">
+        <div class="section-heading">
+          <p class="kicker" role="status">Recorded clip · 5s loop</p>
+          <button type="button" class="icon-button ghost" id="discardGif" aria-label="Dismiss recording">✕</button>
+        </div>
+        <div class="form-actions">
+          <a id="downloadGif" class="button primary" download>Download GIF</a>
+          <button type="button" id="saveGif">Save &amp; edit in Studio</button>
+        </div>
+      </div>
+    </div>
   </section>
   <section class="tiles" aria-label="Live data">
     <article class="panel tile" id="outTile"><span class="tile-icon" id="outIcon" aria-hidden="true">☁&#xFE0E;</span><span class="kicker">Outside</span><strong id="outValue">—</strong><small id="outMeta">Waiting for weather data</small></article>
     <article class="panel tile" id="inTile"><span class="tile-icon" aria-hidden="true">⌂</span><span class="kicker">Inside</span><strong id="inValue">—</strong><small id="humidityValue">Humidity —</small></article>
     <article class="panel tile" id="btcTile"><span class="tile-icon" aria-hidden="true">₿</span><span class="kicker">Bitcoin</span><strong id="btcValue">—</strong><small id="btcMeta">Waiting for price data</small></article>
   </section>
-  <section class="panel"><div class="section-heading"><div><p class="kicker">Playlist</p><h2>Up next</h2></div><a href="/modules">Edit playlist →</a></div><div id="dashboardModules" class="mini-list"><p class="muted">Loading modules…</p></div></section>
+  <section class="panel"><div class="section-heading"><div><p class="kicker">Playlist</p><h2>Active modules</h2></div><a href="/modules">Edit playlist →</a></div><div id="dashboardModules" class="mini-list"><p class="muted">Loading modules…</p></div></section>
   <section class="panel"><p class="kicker">Quick message</p><h2>Say something on the display</h2><form id="quickText" class="inline-form"><label class="grow">Text<input name="text" maxlength="64" placeholder="HELLO PIXEL WORLD" required></label><label>Seconds<input name="seconds" type="number" min="1" max="120" value="8"></label><button class="primary" type="submit">Show now</button></form><p class="muted">The playlist continues afterwards.</p></section>
   <a class="panel accent-panel link-panel" href="/studio"><p class="kicker">Pixel Studio</p><h2>Draw sprites and import GIFs</h2><p class="muted">Animate frames and add them to your playlist.</p></a>
 </main></body></html>

@@ -256,7 +256,7 @@ Strip: ${led.strip_class || '-'}`;
       `Status: ${healthState}`,
       `Port/Baud: ${serial.port || '-'} @ ${serial.baudrate || '-'} (requested: ${serial.requested_port || '-'})`,
       `Frames sent: ${formatNumber(serial.frames_sent)}`,
-      `Last frame: ${formatTs(serial.last_frame_at)} (${formatAgeSeconds(serial.last_frame_at)} alt)`,
+      `Last frame: ${formatTs(serial.last_frame_at)} (${formatAgeSeconds(serial.last_frame_at)} ago)`,
       `Last write: ${formatMs(serial.last_frame_write_ms, 3)}`,
       `Last ACK/Frame RTT: ${formatMs(serial.last_frame_ack_ms, 3)} / ${formatMs(serial.last_frame_roundtrip_ms, 3)}`,
       `Ping: ${pingState} (${formatMs(serial.last_ping_rtt_ms, 3)})`,
@@ -275,8 +275,8 @@ Strip: ${led.strip_class || '-'}`;
       `Δ since last refresh: ${deltaFrames === null ? '-' : `${deltaFrames} Frames`} | ${deltaBytes === null ? '-' : `${deltaBytes} bytes`}`,
       `Brightness-Updates: ${formatNumber(serial.brightness_updates)} (Resync: ${formatNumber(serial.brightness_resyncs)})`,
       `Timeout read/write/ack: ${formatDebugValue(serial.timeout)}s / ${formatDebugValue(serial.write_timeout)}s / ${formatDebugValue(serial.ack_timeout)}s`,
-      `Protokoll/ACK: v${formatDebugValue(serial.protocol_version)} | supported=${serial.frame_ack_supported ? 'yes' : 'no'} | aktiv=${serial.frame_ack_enabled ? 'yes' : 'no'}`,
-      `Tied together: ${serial.connected ? 'yes' : 'no'}`,
+      `Protocol/ACK: v${formatDebugValue(serial.protocol_version)} | supported=${serial.frame_ack_supported ? 'yes' : 'no'} | active=${serial.frame_ack_enabled ? 'yes' : 'no'}`,
+      `Connected: ${serial.connected ? 'yes' : 'no'}`,
       `Port candidates: ${(serial.port_candidates || []).join(', ') || '-'}`,
       `Sender-Thread: ${serial.sender_thread_alive ? 'alive' : 'dead'} | busy=${serial.sender_busy ? 'yes' : 'no'} | waiting for ACK=${serial.sender_waiting_for_ack ? 'yes' : 'no'}`,
       `Queue latest-frame-wins: pending=${serial.sender_queue_pending ? 'yes' : 'no'} | enqueued=${formatNumber(serial.frames_enqueued)} | replaced=${formatNumber(serial.frames_replaced_before_send)}`,
@@ -287,14 +287,14 @@ Strip: ${led.strip_class || '-'}`;
       `Frame Seq (tx/ack): ${formatDebugValue(serial.last_frame_seq)} / ${formatDebugValue(serial.last_frame_ack_seq)}`,
       `Frame resync required: ${serial.frame_resync_required ? 'yes' : 'no'}`,
       `Debug-Poll Cache-Hits: ${formatNumber(serial.debug_poll_cache_hits)}`,
-      `Letzter Reconnect: ${formatTs(serial.last_reconnect_at)} (${formatAgeSeconds(serial.last_reconnect_at)} alt)`,
+      `Last reconnect: ${formatTs(serial.last_reconnect_at)} (${formatAgeSeconds(serial.last_reconnect_at)} ago)`,
       `Reconnect error: ${serial.last_reconnect_error || '-'}`,
       `Protocol probe error: ${serial.protocol_probe_error || '-'}`,
       `Arduino Snapshot: ${arduinoDebug ? 'present' : 'not available'}`,
       `Ping error: ${serial.last_ping_error || '-'}`,
       `Debug poll error: ${serial.last_debug_poll_error || '-'}`,
-      `Time of error: ${formatTs(serial.last_error_at)} (${formatAgeSeconds(serial.last_error_at)} alt)`,
-      `Sender error: ${serial.sender_last_error || '-'} (${formatTs(serial.sender_last_error_at)} / ${formatAgeSeconds(serial.sender_last_error_at)} alt)`,
+      `Time of error: ${formatTs(serial.last_error_at)} (${formatAgeSeconds(serial.last_error_at)} ago)`,
+      `Sender error: ${serial.sender_last_error || '-'} (${formatTs(serial.sender_last_error_at)} / ${formatAgeSeconds(serial.sender_last_error_at)} ago)`,
     ].join('\n');
   }
 
@@ -302,22 +302,22 @@ Strip: ${led.strip_class || '-'}`;
     if (!arduinoDebug) {
       arduinoEl.innerText = [
         'No Arduino debug values ​​received yet.',
-        `Last poll: ${formatTs(serial.last_debug_poll_at)} (${formatAgeSeconds(serial.last_debug_poll_at)} alt)`,
+        `Last poll: ${formatTs(serial.last_debug_poll_at)} (${formatAgeSeconds(serial.last_debug_poll_at)} ago)`,
         `Poll-Status: ${serial.last_debug_poll_ok === false ? '⚠️ Error' : 'waiting for data'}`,
         serial.last_debug_poll_error ? `Poll error: ${serial.last_debug_poll_error}` : 'Poll Error:-',
         serial.last_error ? `Mistake: ${serial.last_error}` : 'Mistake: -',
       ].join('\n');
     } else {
       arduinoEl.innerText = [
-        `Protokollversion: ${arduinoDebug.protocol_version ?? '-'}`,
+        `Protocol version: ${arduinoDebug.protocol_version ?? '-'}`,
         `Uptime: ${arduinoDebug.uptime_ms ?? '-'} ms`,
-        `Pakete OK: ${formatNumber(arduinoDebug.packets_ok)}`,
-        `Frame-Pakete: ${formatNumber(arduinoDebug.frame_packets)}`,
-        `Brightness-Pakete: ${formatNumber(arduinoDebug.brightness_packets)}`,
-        `Ping-Pakete: ${formatNumber(arduinoDebug.ping_packets)}`,
-        `Debug-Pakete: ${formatNumber(arduinoDebug.debug_packets)}`,
+        `Valid packets: ${formatNumber(arduinoDebug.packets_ok)}`,
+        `Frame packets: ${formatNumber(arduinoDebug.frame_packets)}`,
+        `Brightness packets: ${formatNumber(arduinoDebug.brightness_packets)}`,
+        `Ping packets: ${formatNumber(arduinoDebug.ping_packets)}`,
+        `Debug packets: ${formatNumber(arduinoDebug.debug_packets)}`,
         `Checksum error: ${formatNumber(arduinoDebug.checksum_errors)}`,
-        `Invalid packages: ${formatNumber(arduinoDebug.invalid_packets)}`,
+        `Invalid packets: ${formatNumber(arduinoDebug.invalid_packets)}`,
         `Timeouts: ${formatNumber(arduinoDebug.packet_timeouts)}`,
         `Last command: 0x${Number(arduinoDebug.last_command || 0).toString(16).padStart(2, '0')}`,
         `Arduino Brightness: ${arduinoDebug.brightness ?? '-'} / 255`,
@@ -374,17 +374,17 @@ function renderBackendStatusDebug(payload) {
   if (!summaryEl) return;
 
   summaryEl.innerText = [
-    `Display-Service: ${display.running ? 'aktiv' : 'inactive'}`,
+    `Display service: ${display.running ? 'active' : 'inactive'}`,
     `Render-Task alive: ${display.task_alive ? 'yes' : 'no'}`,
     `FPS (target/actual): ${display.target_fps ?? '-'} / ${display.actual_fps ?? '-'}`,
-    `Last frame: ${formatTs(display.last_frame_ts)} (${formatAgeSeconds(display.last_frame_ts)} alt)`,
+    `Last frame: ${formatTs(display.last_frame_ts)} (${formatAgeSeconds(display.last_frame_ts)} ago)`,
     `Loop Timing: work=${formatMs(display.last_loop_work_ms, 3)} | sleep=${formatMs(display.last_loop_sleep_ms, 3)} | total=${formatMs(display.last_loop_total_ms, 3)}`,
     `LED Dispatch (Render-Thread): ${formatMs(display.last_led_write_ms, 3)} | frame submitted=${display.last_led_frame_sent === true ? 'yes' : display.last_led_frame_sent === false ? 'no' : '-'}`,
     `Skipped duplicate frames: ${formatNumber(display.unchanged_frame_skips)}`,
     `Module Query: ${formatMs(display.last_module_query_ms, 3)} | cache=${display.last_module_query_cache_hit === true ? 'hit' : display.last_module_query_cache_hit === false ? 'miss' : '-'}`,
-    `Source: ${display.last_source || '-'} | Modul: ${display.last_module || '-'}`,
+    `Source: ${display.last_source || '-'} | Module: ${display.last_module || '-'}`,
     `Last render loop error: ${display.last_loop_error || '-'}`,
-    `Time of error: ${formatTs(display.last_loop_error_at)} (${formatAgeSeconds(display.last_loop_error_at)} alt)`,
+    `Time of error: ${formatTs(display.last_loop_error_at)} (${formatAgeSeconds(display.last_loop_error_at)} ago)`,
   ].join('\n');
 }
 
@@ -457,7 +457,7 @@ function renderOverviewLiveDataDebug(display, sourceData, externalData, liveData
     `Source: ${liveDataDebug.source || 'unknown'}`,
     `Render source: ${display.last_source || '-'}`,
     `Active module: ${display.last_module || '-'}`,
-    `Render-Hook Modul: ${renderDebug.module_key || '-'}`,
+    `Rendered module: ${renderDebug.module_key || '-'}`,
     `Render-Hook Text: ${renderDebug.module_text || '-'}`,
     `Render-Hook Update: ${formatTs(renderDebug.updated_at)} | ${formatAgeSeconds(renderDebug.updated_at)}`,
     `Snapshot: ${formatTs(liveDataDebug.snapshot_ts || display.cache_snapshot_ts)}`,
@@ -563,8 +563,8 @@ async function apiRequest(path, options = {}, okMessage = '') {
     if (!res.ok) {
       const msg = formatApiErrorMessage(data?.detail, res.status);
       if (res.status === 401 && token) {
+        if (localStorage.getItem('token') === token) localStorage.removeItem('token');
         token = '';
-        localStorage.removeItem('token');
         setTimeout(() => {
           window.location.replace('/login');
         }, 250);
@@ -776,7 +776,7 @@ function moduleSettingsHtml(module) {
           <label class="check-label"><input type="checkbox" id="set-btc-block-${module.id}" ${s.show_block_height === true ? 'checked' : ''}> Second screen: Block height</label>
         </div>
         <div class="field">
-          <label for="set-btc-screen-sec-${module.id}">Screen-Wechsel (Sek.)</label>
+          <label for="set-btc-screen-sec-${module.id}">Screen interval (seconds)</label>
           <input id="set-btc-screen-sec-${module.id}" type="number" min="1" max="60" value="${s.screen_seconds ?? 4}" />
         </div>
         ${transitionControls(module.id, s)}
@@ -827,7 +827,7 @@ function moduleSettingsHtml(module) {
           <input id="set-fallback-${module.id}" type="color" value="${s.color_fallback || '#9ca3af'}" />
         </div>
         <div class="field">
-          <label for="set-weather-screen-sec-${module.id}">Screen-Wechsel (Sek.)</label>
+          <label for="set-weather-screen-sec-${module.id}">Screen interval (seconds)</label>
           <input id="set-weather-screen-sec-${module.id}" type="number" min="1" max="60" value="${s.screen_seconds ?? 4}" />
         </div>
         ${transitionControls(module.id, s)}
@@ -1182,13 +1182,13 @@ async function loadModules() {
           <span id="arrow-${m.id}" class="module-arrow ${isCollapsed ? '' : 'open'}">▸</span>
         </button>
         <div class="field module-name-wrap">
-          <label>Modul</label>
+          <label>Module</label>
           <div class="module-name">${m.name}</div>
           <span class="module-key">${m.key}</span>
         </div>
         <div class="field">
           <label>Active</label>
-          <label class="check-label"><input type="checkbox" ${m.enabled ? 'checked' : ''} id="en-${m.id}" onchange="toggleModuleEnabled(${m.id}, '${m.key}')"> aktiv</label>
+          <label class="check-label"><input type="checkbox" ${m.enabled ? 'checked' : ''} id="en-${m.id}" onchange="toggleModuleEnabled(${m.id}, '${m.key}')"> Active</label>
         </div>
         <div class="field">
           <label for="dur-${m.id}">Duration (sec)</label>
@@ -1746,7 +1746,7 @@ function renderRuntimeMappingInfo(mapping) {
   }
 
   el.innerText = [
-    `Live Override: ${mapping.active ? '✅ aktiv' : 'ℹ️ off (Settings)'}`,
+    `Live override: ${mapping.active ? '✅ active' : 'ℹ️ off (Settings)'}`,
     `Source: ${mapping.source || '-'}`,
     `first_pixel_offset: ${mapping.first_pixel_offset}`,
     `data_starts_right: ${mapping.data_starts_right}`,
@@ -2288,8 +2288,8 @@ function renderMappingAssistRuntimeState(display = null) {
   mappingAssist.runtimeManualActive = manualActive;
   mappingAssist.runtimeDebugActive = debugActive;
   const lines = [
-    `Display-Override aktiv: ${manualActive ? '⚠️ yes (Assistant/Draw blocks modules)' : '✅ no (modules are running)'}`,
-    `Debug pattern aktiv: ${debugActive ? 'yes' : 'no'}`,
+    `Display override active: ${manualActive ? '⚠️ yes (Assistant/Draw blocks modules)' : '✅ no'}`,
+    `Debug pattern active: ${debugActive ? 'yes' : 'no'}`,
   ];
   if (manualActive && !mappingAssist.active) {
     lines.push('Note: The wizard is active, but the UI is not in run mode. Please finish cleanly.');
@@ -2428,8 +2428,8 @@ async function sendGrid() {
 initTopNavigation();
 
 if (document.body?.dataset.page === 'debug') {
-  debugPanelLoadMessage('backendStatusSummary', 'Frontend JS geladen, lade Backend-Status…');
-  debugPanelLoadMessage('serialDebugSummary', 'Frontend JS geladen, lade Arduino-Debugdaten…');
+  debugPanelLoadMessage('backendStatusSummary', 'Loading backend status…');
+  debugPanelLoadMessage('serialDebugSummary', 'Loading Arduino diagnostics…');
   window.addEventListener('error', (event) => {
     debugPanelLoadMessage(
       'backendStatusSummary',

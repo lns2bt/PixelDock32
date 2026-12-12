@@ -29,6 +29,7 @@ from app.services.rendering import blank_color_frame, render_text_with_colors
 from app.services.bitmap_loader import BitmapLoader
 from app.config import get_settings
 from app.services.playlist import Playlist
+from app.services.asset_editing import complete_cycles, playback_timing
 from app.services.assets import asset_frame
 
 MODULE_REGISTRY = {
@@ -99,6 +100,7 @@ class DisplayService:
         fps: int,
         bitmap_loader: BitmapLoader,
         asset_store=None,
+        day_brightness: int | None = None,
     ):
         self._logger = logging.getLogger(__name__)
         self.session_factory = session_factory
@@ -109,6 +111,7 @@ class DisplayService:
         self.bitmap_loader = bitmap_loader
         self.asset_store = asset_store
         self.brightness_lock = asyncio.Lock()
+        self.capture_lock = asyncio.Lock()
         self.time_stage = None
         self.time_stage_config = None
         self.astronomy_data = {}
@@ -121,9 +124,11 @@ class DisplayService:
         self._sleep_history = []
         self._sleep_signature = None
         self._effective_brightness = None
-        snapshot = led_driver.get_debug_snapshot(poll=False)
-        initial = snapshot.get("brightness") if isinstance(snapshot, dict) else None
-        self._day_brightness = initial if type(initial) is int else get_settings().led_brightness
+        if day_brightness is None:
+            snapshot = led_driver.get_debug_snapshot(poll=False)
+            initial = snapshot.get("brightness") if isinstance(snapshot, dict) else None
+            day_brightness = initial if type(initial) is int else get_settings().led_brightness
+        self._day_brightness = day_brightness
         self._stage_render_error = None
         self._bitcoin_directors = {}
         self._bitcoin_visit = None
@@ -136,10 +141,11 @@ class DisplayService:
         self._preview_sky_cache = {}
         self._preview_sky_lock = threading.Lock()
         self.playlist = Playlist()
+        self._playlist_rows = []
         self._play_once = None
         self._asset_data = None
         self._asset_identity = None
-        self._slot_generation = -1
+        self._slot_generation = None
         self.target_fps = fps
         app_settings = get_settings()
         self.output_stage = OutputStage(app_settings.led_gamma, app_settings.led_temporal_dither)
@@ -243,6 +249,10 @@ class DisplayService:
 
     def is_sleeping(self):
         return self.time_stage is not None and self.time_stage.sleep_state(self._stage_now())["active"]
+
+    @property
+    def day_brightness(self):
+        return self._day_brightness
 
     def _require_awake(self):
         if self.is_sleeping():
@@ -402,14 +412,14 @@ class DisplayService:
 
     def _finish_stage_preview(self, now):
         delta = now - self._stage_preview["start"]
-        if self.playlist.current is not None:
-            self._shift_slot_generation(self.playlist.started, delta)
-            self.playlist.started += delta
-            self.playlist.deadline += delta
         if self._play_once:
             self._shift_slot_generation(self._play_once["start"], delta)
             self._play_once["start"] += delta
             self._play_once["end"] += delta
+        elif self.playlist.current is not None:
+            self._shift_slot_generation(self.playlist.started, delta)
+            self.playlist.started += delta
+            self.playlist.deadline += delta
         if self.time_stage:
             if self.time_stage.active:
                 self.time_stage.active["start"] += delta
@@ -494,11 +504,19 @@ class DisplayService:
     def play_once(self, module):
         self._require_awake()
         now = time.monotonic()
+        if self._stage_preview:
+            self._finish_stage_preview(now)
+        if self.time_stage:
+            self.time_stage.active = None
+        self.manual_override = self.debug_override = None
         row = {"id": module.id, "key": module.key, "settings": dict(module.settings or {}), "duration_seconds": module.duration_seconds}
         self._play_once = {"row": row, "start": now, "end": now + module.duration_seconds}
-        identity = self.playlist.identity(row)
-        self.playlist.visits[identity] = self.playlist.visits.get(identity, 0) + 1
-        self.playlist.last_priority[identity] = now
+        # A legacy Bitcoin preview is not a playlist visit. Actual "Now"
+        # requests count for priority timing and immediate-repeat avoidance.
+        if not (row["key"].split("-")[0] == "btc" and row["settings"].get("_bitcoin_preview")):
+            self.playlist.clear_slot()
+            self.playlist.record_visit(row, now)
+            self.playlist.slot_type = "play_once"
         self._asset_identity = None
 
     @staticmethod
@@ -602,7 +620,9 @@ class DisplayService:
 
         Never wakes the display or bypasses sleep; previews are not affected.
         """
-        if self.is_sleeping():
+        if self.is_sleeping() or self._stage_preview or self.manual_override or self.debug_override:
+            return False
+        if self.time_stage and self.time_stage.active:
             return False
         if self._play_once:
             self._play_once["end"] = time.monotonic()
@@ -620,8 +640,12 @@ class DisplayService:
         else:
             started, deadline, current = self.playlist.started, self.playlist.deadline, self.playlist.current
         duration = max(0.0, deadline - started)
+        upcoming = None
+        if current is not None and self.last_source == "module" and self._playlist_rows:
+            upcoming = self.playlist.peek_next(self._playlist_rows, max(now, deadline))
         return {
             "current": current,
+            "next": self.playlist.identity(upcoming) if upcoming else None,
             "slot_type": "play_once" if self._play_once else self.playlist.slot_type,
             "duration_s": round(duration, 1),
             "elapsed_s": round(min(duration, max(0.0, now - started)), 1),
@@ -758,8 +782,10 @@ class DisplayService:
                 force_frame_send = bool(getattr(self.led_driver, "should_force_frame_send", lambda: False)())
                 mapping_revision = getattr(self.mapper, "revision", 0)
                 output_brightness = self._output_brightness()
+                dither = (self.output_stage.temporal_dither and self.last_source != "sleep"
+                          and output_brightness != 0 and any(map(any, frame)))
                 frame_changed = (self._first_frame or force_frame_send or mapping_revision != self._last_mapping_revision
-                                 or frame != self.last_frame or color_frame != self.last_color_frame
+                                 or dither or frame != self.last_frame or color_frame != self.last_color_frame
                                  or (not self.output_stage.bypass and output_brightness != self._last_output_brightness))
                 if frame_changed:
                     index_to_color: dict[int, tuple[int, int, int]] = {}
@@ -771,10 +797,10 @@ class DisplayService:
                             color = color_frame[y][x] if color_frame and color_frame[y][x] else (80, 80, 80)
                             index_to_color[led_index] = color
 
-                    index_to_color = self.output_stage.apply(index_to_color, output_brightness)
-                    self._last_output_brightness = output_brightness
+                    index_to_color = self.output_stage.apply(index_to_color, output_brightness, static=self.last_source == "sleep")
                     led_write_started = time.perf_counter()
                     self.led_driver.write_color_frame(index_to_color)
+                    self._last_output_brightness = output_brightness
                     self.last_led_write_ms = round((time.perf_counter() - led_write_started) * 1000, 3)
                     self.last_led_frame_sent = True
                     self._first_frame = False
@@ -806,18 +832,27 @@ class DisplayService:
                 self._pacer = FramePacer(self.target_fps, time.perf_counter())
 
     async def _get_next_frame(self) -> tuple[list[list[int]], list[list[tuple[int, int, int] | None]]]:
-        bitcoin_cache = dict(self.cache_provider() or {})
+        # A request or a sleep boundary can supersede an in-flight database/file read.
+        while True:
+            frame = await self._render_frame()
+            if frame is not None:
+                return frame
+
+    async def _render_frame(self):
+        live_cache = dict(self.cache_provider() or {})
+        self.last_cache_snapshot = live_cache
+        self.last_cache_snapshot_ts = time.time()
         bitcoin_sleeping = bool(self.time_stage and self.time_stage.sleep_state(self._stage_now())["active"])
         for director in self._bitcoin_directors.values():
-            director.observe(bitcoin_cache, time.time(), sleeping=bitcoin_sleeping)
+            director.observe(live_cache, self.last_cache_snapshot_ts, sleeping=bitcoin_sleeping)
         if self.time_stage:
             now_mono = time.monotonic()
-            wall = self._stage_now()
             if self._stage_preview and now_mono >= self._stage_preview["end"]:
                 self._finish_stage_preview(now_mono)
             await self._apply_stage_brightness()
-            sleeping = self.time_stage.sleep_state(wall)["active"]
+            wall = self._stage_now()
             state = self.time_stage.sleep_state(wall)
+            sleeping = state["active"]
             signature = (sleeping, state['mode'], state['until'], self.time_stage_config['timezone'])
             if signature != self._sleep_signature:
                 self._sleep_signature = signature
@@ -836,7 +871,8 @@ class DisplayService:
                     self.manual_override = self.debug_override = None
                 self._was_sleeping = True
                 canvas = Canvas()
-                canvas.clock(wall, parse_hex_color(self.time_stage_config["sleep"]["color"], (255, 80, 12)))
+                # The normal clock animates digits and pulses the colon every second.
+                canvas.text(wall.strftime("%H:%M"), color=parse_hex_color(self.time_stage_config["sleep"]["color"], (255, 80, 12)))
                 return self._stage_target(canvas.payload(wall, "sleep"), "sleep")
             self._was_sleeping = False
         if self._stage_preview:
@@ -884,6 +920,8 @@ class DisplayService:
             self.manual_override = None
 
         rows = await self._get_enabled_module_rows()
+        if self.is_sleeping() or self._stage_preview or self.manual_override or self.debug_override:
+            return None
 
         now = time.monotonic()
         if self._play_once and now >= self._play_once["end"]:
@@ -893,6 +931,8 @@ class DisplayService:
             self._stage_counted_generation = self.playlist.generation
         if self.time_stage:
             rows = [row for row in rows if row["key"].split("-")[0] != "clock"]
+        self._playlist_rows = rows
+        if self.time_stage:
             available = {self.playlist.identity(row) for row in rows}
             boundary = not self._play_once and (not rows or self.playlist.current not in available or now >= self.playlist.deadline)
             completed = boundary and self.playlist.current is not None and self._stage_counted_generation != self.playlist.generation
@@ -900,7 +940,7 @@ class DisplayService:
                 self._stage_counted_generation = self.playlist.generation
             slot = self.time_stage.tick(self._stage_now(), now, boundary=boundary,
                                          completed=completed and self.playlist.slot_type == "regular",
-                                         astronomy=self.astronomy_data, idle=not rows)
+                                         astronomy=self.astronomy_data, idle=not rows and not self._play_once)
             if slot:
                 if not rows and not self._play_once:
                     self.playlist.clear_slot()
@@ -910,7 +950,7 @@ class DisplayService:
                     from app.services.time_stage.craft import _roman
                     wall = self._stage_now()
                     cycle = (len(_roman(wall.hour)) + len(_roman(wall.minute)) + 4) * 4 / (5 * {"calm":.45,"normal":1,"lively":1.3}[self.time_stage_config["intensity"]])
-                    extended = slot["start"] + math.ceil((slot["end"] - slot["start"]) / cycle) * cycle
+                    extended = slot["start"] + complete_cycles(slot["end"] - slot["start"], cycle)
                     self.time_stage.active.update(end=extended, cycle_adjusted=True)
                 if slot["kind"] == "event":
                     elapsed *= SCENES[slot["key"]].duration / (slot["end"] - slot["start"])
@@ -942,14 +982,11 @@ class DisplayService:
                 _, widths, speed = TextBoxModule.scroll_cycle(settings)
                 cycle = sum(widths) / speed
                 if self._play_once:
-                    self._play_once["end"] = slot_start + math.ceil(selected["duration_seconds"] / cycle) * cycle
+                    self._play_once["end"] = slot_start + complete_cycles(selected["duration_seconds"], cycle)
                 else:
                     self.playlist.finish_cycle(cycle)
 
-        live_cache = dict(self.cache_provider() or {})
         target_key = selected["key"]
-        self.last_cache_snapshot = live_cache
-        self.last_cache_snapshot_ts = time.time()
 
         if kind == "btc" and settings.get("bitcoin_stage", True):
             from app.services.bitcoin_stage import Director
@@ -1000,13 +1037,20 @@ class DisplayService:
         if kind == "asset":
             identity = (selected["key"], settings.get("asset_id"), slot_start)
             if self._asset_identity != identity:
+                play_once = self._play_once
+                deadline = play_once["end"] if play_once else self.playlist.deadline
                 try:
-                    self._asset_data = await asyncio.to_thread(self.asset_store.load, settings.get("asset_id"))
+                    data = await asyncio.to_thread(self.asset_store.load, settings.get("asset_id"))
                 except (ValueError, OSError, AttributeError):
-                    self._asset_data = None
+                    data = None
+                # An explicit skip changes the deadline even if the slot is still the same.
+                if (self._play_once is not play_once or self.is_sleeping() or self._stage_preview
+                        or self.manual_override or self.debug_override
+                        or deadline != (play_once["end"] if play_once else self.playlist.deadline)):
+                    return None
+                self._asset_data = data
                 self._asset_identity = identity
                 if self._asset_data:
-                    from app.services.asset_editing import playback_timing
                     timing = playback_timing(self._asset_data['cycle_seconds'], selected['duration_seconds'],
                                              settings.get('speed',1),settings.get('playback_mode','limit'))
                     deadline = slot_start + timing['duration']

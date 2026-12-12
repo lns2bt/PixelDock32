@@ -1,5 +1,23 @@
 # GIF selection and playback
 
+## Record the live display
+
+On the dashboard, select **Record 5s GIF** under **Now playing**. The clip
+includes whatever appears in the live preview over the next five seconds,
+even a transition to another module. Recording works with the preview
+collapsed. It never wakes the display or changes playback.
+
+- **Download GIF** saves a looping 320 × 80 image. Each display pixel becomes
+  a sharp 10 × 10 square, using the original colour before hardware brightness
+  and gamma correction.
+- **Save & edit in Studio** adds the recording to the library and opens it at
+  32 × 8 for trimming or drawing. Add it to the playlist separately.
+- **✕** clears the preview. Download or save before leaving the dashboard
+  or recording another clip.
+
+The recorder samples at 20 fps and combines identical frames. A still scene,
+such as the night clock, may produce a single image with a five-second hold.
+
 ## Prepare import
 
 In Pixel Studio, open **Prepare import** after choosing a file. This section opens

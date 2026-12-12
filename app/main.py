@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 import re
@@ -20,6 +21,7 @@ from app.services.bitmap_loader import BitmapLoader
 from app.services.assets import AssetStore
 from app.services.retro_scenes import seed_retro_assets
 from app.models import DisplayPreference
+from app.services.time_stage.engine import TimeStageEngine
 from app.services.time_stage.settings import load_or_migrate
 from app.version import VERSION
 
@@ -37,12 +39,16 @@ async def lifespan(app: FastAPI):
         async with SessionLocal() as db:
             await ensure_default_modules(db)
             brightness = await db.get(DisplayPreference, "brightness")
-            runtime_settings = settings
+            day_brightness = settings.led_brightness
             if brightness is not None and 0 <= brightness.value <= 255:
-                runtime_settings = settings.model_copy(update={"led_brightness": brightness.value})
+                day_brightness = brightness.value
             stage_config = await load_or_migrate(db, settings)
 
         ext_service = ExternalDataService(settings)
+        # Driver initialization itself sends a brightness command to the Uno.
+        asleep = TimeStageEngine(stage_config).sleep_state(datetime.now(timezone.utc))["active"]
+        initial = stage_config["sleep"]["brightness"] if asleep else day_brightness
+        runtime_settings = settings.model_copy(update={"led_brightness": initial})
         led_driver = await asyncio.to_thread(LEDDriver, runtime_settings)
         mapper = LEDMapper(settings)
         asset_store = await asyncio.to_thread(AssetStore, settings.asset_directory)
@@ -58,6 +64,7 @@ async def lifespan(app: FastAPI):
             fps=settings.render_fps,
             bitmap_loader=BitmapLoader(bitmap_dir),
             asset_store=asset_store,
+            day_brightness=day_brightness,
         )
         app.state.external_data_service = ext_service
         app.state.display_service = display_service

@@ -31,6 +31,7 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
         self.app.state.asset_store = AssetStore(directory.name)
         self.app.state.display_service = Mock()
         self.app.state.display_service.brightness_lock = asyncio.Lock()
+        self.app.state.display_service.day_brightness = 12
         self.app.state.display_service.led_driver.get_debug_snapshot.return_value = {'brightness':12}
         self.app.include_router(assets.router)
         self.app.include_router(modules.router)
@@ -50,6 +51,20 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
         response = await self.client.post('/api/assets/sprites', json={"name": "Sprite", "frames": [{"pixels": [0x123456] * 256, "duration_ms": 100}]})
         self.assertEqual(response.status_code, 201)
         return response.json()
+
+    async def test_capture_requires_login_and_rejects_unavailable_or_busy_preview(self):
+        endpoint = '/api/display/capture'
+        del self.app.dependency_overrides[get_current_user]
+        self.assertEqual((await self.client.post(endpoint)).status_code, 401)
+        self.app.dependency_overrides[get_current_user] = lambda: "test"
+        service = self.app.state.display_service
+        service.capture_lock = asyncio.Lock()
+        service.frame_counter = 0
+        self.assertEqual((await self.client.post(endpoint)).status_code, 503)
+        service.frame_counter = 1
+        service.last_loop_error = None
+        async with service.capture_lock:
+            self.assertEqual((await self.client.post(endpoint)).status_code, 409)
 
     async def test_asset_to_module_play_and_delete_guards(self):
         asset = await self.sprite()
@@ -143,7 +158,9 @@ class StudioApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.json()['name'], 'Custom Bitcoin')
 
     async def test_brightness_zero_persists_and_read_is_passive(self):
-        self.assertEqual((await self.client.get('/api/display/brightness')).json()['brightness'],12)
+        self.app.state.display_service.led_driver.get_debug_snapshot.return_value = {'brightness':1}
+        result = (await self.client.get('/api/display/brightness')).json()
+        self.assertEqual((result['brightness'], result['effective_brightness']), (12, 1))
         self.assertEqual((await self.client.post('/api/display/brightness',json={'brightness':0})).status_code,200)
         response = (await self.client.get('/api/display/brightness')).json()
         self.assertEqual(response['brightness'],0)

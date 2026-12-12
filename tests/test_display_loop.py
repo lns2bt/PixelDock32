@@ -1,6 +1,7 @@
 import asyncio
 from pathlib import Path
 import tempfile
+import threading
 import unittest
 import time
 from unittest.mock import AsyncMock, Mock, patch
@@ -57,6 +58,27 @@ class DisplayLoopTests(unittest.IsolatedAsyncioTestCase):
         await self.display._loop()
         self.assertEqual(self.driver.write_color_frame.call_count, 2)
         self.assertNotEqual(self.driver.write_color_frame.call_args_list[0], self.driver.write_color_frame.call_args_list[1])
+
+    async def test_dither_advances_on_still_content_but_sleep_remains_static(self):
+        self.display.output_stage.temporal_dither = True
+        self.display._day_brightness = 64
+        frame, colors = blank_frame(32, 8), blank_color_frame(32, 8)
+        frame[0][0], colors[0][0] = 1, (90, 90, 90)
+
+        async def render():
+            if self.display.frame_counter == 6:
+                self.display.last_source = 'sleep'
+                colors[0][0] = (255, 80, 12)
+            if self.display.frame_counter == 8:
+                self.display._running = False
+            return frame, colors
+
+        self.display._get_next_frame = render
+        self.display._running = True
+        await self.display._loop()
+        calls = self.driver.write_color_frame.call_args_list
+        self.assertEqual(len(calls), 7)
+        self.assertGreater(len({next(iter(call.args[0].values())) for call in calls[:6]}), 1)
 
     async def test_start_is_idempotent_and_stop_cancels_task(self):
         self.display._get_next_frame = AsyncMock(return_value=(blank_frame(32, 8), blank_color_frame(32, 8)))
@@ -115,6 +137,47 @@ class DisplayLoopTests(unittest.IsolatedAsyncioTestCase):
                 clock.monotonic.return_value = 104
                 await self.display._get_next_frame()
                 self.assertEqual(self.display.last_module_key, "clock")
+
+    async def test_replaced_asset_load_cannot_extend_the_new_play_once(self):
+        started = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        release = threading.Event()
+
+        def load(asset_id):
+            loop.call_soon_threadsafe(started.set)
+            release.wait(2)
+            return {'cycle_seconds': 60, 'frames': [{'duration_ms': 100, 'pixels': [0] * 256}]}
+
+        self.display.asset_store = Mock(load=load)
+        self.display._get_enabled_module_rows = AsyncMock(return_value=[])
+        self.display.play_once(Mock(id=1, key='asset-test', duration_seconds=10,
+                                    settings={'asset_id': 'test', 'playback_mode': 'once'}))
+        rendering = asyncio.create_task(self.display._get_next_frame())
+        await asyncio.wait_for(started.wait(), 1)
+        self.display.play_once(Mock(id=2, key='textbox-new', duration_seconds=3, settings={}))
+        release.set()
+        await rendering
+        self.assertEqual(self.display.last_module_key, 'textbox-new')
+        self.assertEqual(self.display.playlist_status()['duration_s'], 3)
+
+    async def test_skip_during_asset_load_wins_over_automatic_loop_duration(self):
+        asset = dict(id=1, key='asset-test', duration_seconds=10,
+                     settings={'asset_id': 'test', 'playback_mode': 'once'})
+        text = dict(id=2, key='textbox-next', duration_seconds=5, settings={'lines': 'NEXT'})
+
+        async def load(*args):
+            self.assertTrue(self.display.skip_current())
+            return {'cycle_seconds': 60, 'frames': [{'duration_ms': 100, 'pixels': [0] * 256}]}
+
+        self.display.asset_store = Mock()
+        with patch('app.services.display.asyncio.to_thread', side_effect=load):
+            self.display._get_enabled_module_rows = AsyncMock(return_value=[asset, text])
+            await self.display._get_next_frame()
+            self.assertEqual(self.display.last_module_key, 'textbox-next')
+            self.display.play_once(Mock(**asset))
+            await self.display._get_next_frame()
+            self.assertIsNone(self.display._play_once)
+            self.assertEqual(self.display.last_module_key, 'textbox-next')
 
     async def test_asset_modes_apply_to_playlist_and_play_once(self):
         with tempfile.TemporaryDirectory() as directory:

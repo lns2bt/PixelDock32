@@ -82,8 +82,10 @@ async def preview(payload: Preview, request: Request, db=Depends(get_db)):
         now=time.time()
         cache.update(btc_eur=65432,btc_block_height=960123,btc_change_24h=2.7,
                      btc_updated_at=now,btc_error=None,btc_block_height_updated_at=now,btc_block_height_error=None,
-                     btc_block_time=now-420,btc_block_details_updated_at=now,btc_block_details_error=None,
-                     btc_fees={'halfHourFee':3},btc_fees_updated_at=now,btc_fees_error=None)
+                     btc_block_time=now-420,btc_block_details_height=960123,
+                     btc_block_details_updated_at=now,btc_block_details_error=None,
+                     btc_fees={'economyFee':1,'hourFee':2,'halfHourFee':3,'fastestFee':5},
+                     btc_fees_updated_at=now,btc_fees_error=None)
     visit=Director().begin(settings,cache,preview=True)
     if payload.event:
         visit.event=payload.event;visit.old_height=960122;visit.new_height=960123

@@ -444,7 +444,7 @@ class SerialLEDStrip:
                 self._logger.warning("Serial brightness write failed: %s", exc)
                 if not self._reconnect_locked("brightness write"):
                     raise
-                self._write_brightness_locked()
+                # Reconnect already synchronizes and acknowledges this value.
             self._stats["brightness_updates"] += 1
 
     def _write_brightness_locked(self):

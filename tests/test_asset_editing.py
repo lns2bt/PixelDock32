@@ -25,6 +25,13 @@ class AssetEditingTests(unittest.TestCase):
         self.assertTrue(all(33<=g['duration_ms']<=2000 for g in p['groups']))
         self.assertEqual(p['groups'][-1]['index'],3)
 
+    def test_exact_decimal_boundaries_do_not_add_a_frame_or_loop(self):
+        cut = selection_plan([1001, 100], range_kind='time', start_seconds=1.001)
+        self.assertEqual(cut['cycle_ms'], 100)
+        timing = playback_timing(.036, 10, speed=.9, mode='finish_loop')
+        self.assertAlmostEqual(timing['duration'], 10)
+        self.assertAlmostEqual(playback_timing(.036, 10.001, .9, 'finish_loop')['duration'], 10.04)
+
     def test_invalid_or_empty_ranges(self):
         for opts in ({'trim_start':3},{'trim_end':3},{'step':0},{'trim_start':-1},{'trim_start':1.5},{'range_kind':'oops'},{'range_kind':'time','start_seconds':float('nan')},{'range_kind':'time','end_seconds':.5}):
             with self.subTest(opts=opts),self.assertRaises(ValueError):selection_plan([100,100,100],**opts)

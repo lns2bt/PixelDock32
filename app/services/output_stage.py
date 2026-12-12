@@ -68,7 +68,7 @@ class OutputStage:
             self._inverse[brightness] = table
         return table
 
-    def apply(self, index_to_color: dict[int, tuple[int, int, int]], brightness: int | None) -> dict[int, tuple[int, int, int]]:
+    def apply(self, index_to_color: dict[int, tuple[int, int, int]], brightness: int | None, *, static=False) -> dict[int, tuple[int, int, int]]:
         if self.bypass:
             return index_to_color
         brightness = 255 if brightness is None else max(0, min(255, int(brightness)))
@@ -77,7 +77,7 @@ class OutputStage:
         levels = self._level_table(brightness)
         inverse = self._inverse_table(brightness)
         top = len(inverse) - 1
-        dither = self.temporal_dither
+        dither = self.temporal_dither and not static
         errors = self._error
         out: dict[int, tuple[int, int, int]] = {}
         for index, rgb in index_to_color.items():

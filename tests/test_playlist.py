@@ -9,6 +9,27 @@ def row(key, duration=10, **settings):
 
 
 class PlaylistTests(unittest.TestCase):
+    def test_short_priority_intervals_leave_room_for_other_entries(self):
+        playlist = Playlist()
+        rows = [row('a', priority_every=5), row('b'), row('c', priority_every=5), row('d')]
+        played = [playlist.select(rows, t)['key'] for t in range(0, 100, 10)]
+        self.assertEqual(set(played), {'a', 'b', 'c', 'd'})
+        self.assertTrue(all(a != b for a, b in zip(played, played[1:])))
+
+    def test_forecast_does_not_consume_shuffle_or_priority_visits(self):
+        playlist = Playlist(random.Random(7))
+        rows = [row('a'), row('b'), row('c'), row('x', shuffle=True), row('y', shuffle=True)]
+        for t in (0, 10, 20):
+            playlist.select(rows, t)
+        expected = playlist.peek_next(rows, 30)
+        self.assertIn(expected['key'], ('x', 'y'))
+        self.assertEqual(playlist.peek_next(rows, 30), expected)
+        self.assertEqual(playlist.visits, {'a': 1, 'b': 1, 'c': 1})
+        self.assertEqual(playlist.select(rows, 30), expected)
+        rows[1]['settings']['priority_every'] = 30
+        self.assertEqual(playlist.peek_next(rows, 40)['key'], 'b')
+        self.assertEqual(playlist.select(rows, 40)['key'], 'b')
+
     def test_order_and_no_mid_slot_interruption(self):
         playlist = Playlist()
         rows = [row("clock", 8), row("asset-a", 20), row("weather", 10)]

@@ -111,6 +111,7 @@ class SkipAndStatusTests(unittest.IsolatedAsyncioTestCase):
     async def test_status_reports_progress_and_skip_advances(self):
         status = await self.frame(100)
         self.assertEqual(status['current'], 1)
+        self.assertEqual(status['next'], 2)
         status = await self.frame(105)
         self.assertEqual((status['duration_s'], status['elapsed_s'], status['remaining_s']), (20, 5, 15))
         with patch('app.services.display.time.monotonic', return_value=106):
@@ -121,6 +122,13 @@ class SkipAndStatusTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_skip_without_slot_is_a_noop(self):
         self.assertFalse(self.display.skip_current())
+
+    async def test_playing_the_next_item_manually_does_not_repeat_it(self):
+        self.assertEqual((await self.frame(100))['next'], 2)
+        with patch('app.services.display.time.monotonic', return_value=101):
+            self.display.play_once(Mock(**self.display._get_enabled_module_rows.return_value[1]))
+        self.assertEqual((await self.frame(102))['next'], 1)
+        self.assertEqual((await self.frame(121))['current'], 1)
 
     async def test_disabling_all_modules_clears_the_current_slot(self):
         self.assertEqual((await self.frame(100))['current'], 1)

@@ -1,7 +1,9 @@
 """Boundary-based playlist: ordered slots, occasional interludes, due priorities."""
 
-import math
 import random
+from copy import deepcopy
+
+from app.services.asset_editing import complete_cycles
 
 
 class Playlist:
@@ -26,6 +28,17 @@ class Playlist:
         self.started = self.deadline = 0.0
         self.slot_type = "regular"
 
+    def peek_next(self, rows, boundary):
+        """Forecast a fresh slot without consuming visits, priority timers or RNG."""
+        forecast = deepcopy(self)
+        forecast.deadline = boundary
+        return forecast.select(rows, boundary)
+
+    def record_visit(self, row, now):
+        self.current = self.identity(row)
+        self.last_priority[self.current] = now
+        self.visits[self.current] = self.visits.get(self.current, 0) + 1
+
     def select(self, rows, now):
         available = {self.identity(row): row for row in rows}
         if self.current in available and now < self.deadline:
@@ -36,12 +49,14 @@ class Playlist:
         due = []
         for row in rows:
             interval = (row.get("settings") or {}).get("priority_every", 45 if row["key"] == "clock" else 0)
-            if interval and now - self.last_priority.get(self.identity(row), now) >= interval:
+            if (interval and self.identity(row) != self.current
+                    and now - self.last_priority.get(self.identity(row), now) >= interval):
                 due.append(row)
             self.last_priority.setdefault(self.identity(row), now)
         regular = [row for row in rows if not (row.get("settings") or {}).get("shuffle", False)]
         shuffled = [row for row in rows if (row.get("settings") or {}).get("shuffle", False)]
-        if due:
+        # A short priority interval must not monopolize every boundary.
+        if due and self.slot_type != "priority":
             selected = max(due, key=lambda row: now - self.last_priority[self.identity(row)])
             self.slot_type = "priority"
         elif shuffled and (not regular or self.regular_count >= 3):
@@ -57,11 +72,9 @@ class Playlist:
                 self.cursor = (self.cursor + 1) % len(regular)
             self.regular_count += 1
             self.slot_type = "regular"
-        self.current = self.identity(selected)
+        self.record_visit(selected, now)
         self.started = now
         self.deadline = now + selected["duration_seconds"]
-        self.last_priority[self.current] = now
-        self.visits[self.current] = self.visits.get(self.current, 0) + 1
         self.generation += 1
         return selected
 
@@ -69,4 +82,4 @@ class Playlist:
         """Round the slot up to a full asset loop, never interrupt a GIF mid-loop."""
         if cycle_seconds > 0:
             duration = self.deadline - self.started
-            self.deadline = self.started + math.ceil(duration / cycle_seconds) * cycle_seconds
+            self.deadline = self.started + complete_cycles(duration, cycle_seconds)

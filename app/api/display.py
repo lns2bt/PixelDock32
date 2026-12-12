@@ -1,6 +1,7 @@
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from app.services.capture import capture_gif
 from app.services.led_driver import SerialException
 
 from app.api.deps import get_current_user
@@ -16,6 +17,22 @@ def _display(request: Request):
     if service is None:
         raise HTTPException(status_code=503, detail="display service unavailable")
     return service
+
+
+@router.post("/capture", response_class=Response, responses={200: {"content": {"image/gif": {}}}})
+async def capture(request: Request, _: str = Depends(get_current_user)):
+    """Record the next five seconds of the logical preview as a looping GIF."""
+    service = _display(request)
+    if not service.frame_counter or service.last_loop_error:
+        raise HTTPException(503, "Live preview unavailable. Try again shortly.")
+    if service.capture_lock.locked():
+        raise HTTPException(409, "A recording is already in progress. Try again in a few seconds.")
+    async with service.capture_lock:
+        gif = await capture_gif(service)
+    return Response(gif, media_type="image/gif", headers={
+        "Cache-Control": "no-store",
+        "Content-Disposition": 'attachment; filename="pixeldock.gif"',
+    })
 
 
 @router.post("/text")
@@ -59,8 +76,9 @@ async def brightness(payload: BrightnessRequest, request: Request, _: str = Depe
 @router.get("/brightness")
 async def get_brightness(request: Request, _: str = Depends(get_current_user), db=Depends(get_db)):
     preference = await db.get(DisplayPreference, "brightness")
-    snapshot = _display(request).led_driver.get_debug_snapshot(poll=False)
-    return {"brightness": preference.value if preference is not None else snapshot["brightness"],
+    service = _display(request)
+    snapshot = service.led_driver.get_debug_snapshot(poll=False)
+    return {"brightness": preference.value if preference is not None else service.day_brightness,
             "effective_brightness": snapshot["brightness"],
             "persisted": preference is not None,
             "connected": snapshot.get("serial", {}).get("connected", True)}

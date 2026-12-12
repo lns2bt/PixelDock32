@@ -26,7 +26,7 @@ images[0].save(sys.argv[1],format='GIF',save_all=True,append_images=images[1:],d
  await page.locator('#importTrimControls [data-trim-summary]').filter({hasText:'250 Frames'}).waitFor();
  await page.locator('#previewImportRange').click();await page.locator('#importRangeState').filter({hasText:'250 Frames · 50 s'}).waitFor();
  assert.equal((await(await context.request.get(base+'/api/assets',{headers})).json()).length,initial);
- await page.locator('#playImportRange').click();await page.locator('#playImportRange').filter({hasText:'Stopp'}).waitFor();await page.locator('#playImportRange').click();
+ await page.locator('#playImportRange').click();await page.locator('#playImportRange').filter({hasText:'Stop'}).waitFor();await page.locator('#playImportRange').click();
  await page.locator('#importAsset button[type="submit"]').click();
  const card=page.locator('.asset-card').filter({has:page.getByRole('heading',{name:sourceName,exact:true})});await card.waitFor();
  await card.getByRole('button',{name:'Edit',exact:true}).click();

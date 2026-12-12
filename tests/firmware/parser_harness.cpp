@@ -66,6 +66,10 @@ int main() {
   assert(frameBufferValid);
   assert(Serial.output == packet(CMD_FRAME_ACK, {123, 0}));
 
+  feed({'P'});
+  feed(packet(CMD_PING, {1, 2, 3, 4}));
+  assert(Serial.output == packet(CMD_PING_ACK, {1, 2, 3, 4}));
+
   feed(packet(CMD_DEBUG_SNAPSHOT, {}));
   assert(Serial.output[5] == 3);
   std::cout << "firmware-parser-ok\n";

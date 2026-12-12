@@ -9,5 +9,5 @@ if curl --silent --show-error --fail --max-time "${TIMEOUT_SECONDS}" "${HEALTH_U
   exit 0
 fi
 
-echo "Healthcheck fehlgeschlagen (${HEALTH_URL}) - starte ${SERVICE_NAME} neu" >&2
+echo "Health check failed (${HEALTH_URL}) - restarting ${SERVICE_NAME}" >&2
 systemctl restart "${SERVICE_NAME}"

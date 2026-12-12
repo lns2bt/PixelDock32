@@ -21,9 +21,11 @@ ID_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 
 
 def validate_asset(data):
+    if not isinstance(data, dict):
+        raise ValueError("Invalid asset")
     frames = data.get("frames")
     if not isinstance(frames, list) or not 1 <= len(frames) <= MAX_FRAMES:
-        raise ValueError(f"1–{MAX_FRAMES} Frames erforderlich")
+        raise ValueError(f"1–{MAX_FRAMES} frames required")
     for frame in frames:
         if not isinstance(frame, dict):
             raise ValueError("Invalid frame")
@@ -41,7 +43,7 @@ def validate_asset(data):
 
 def _open_image(raw):
     if len(raw) > MAX_UPLOAD:
-        raise ValueError("Maximum 4 MB pro Upload")
+        raise ValueError("Maximum 4 MB per upload")
     image = Image.open(BytesIO(raw))
     if image.format not in {'GIF','PNG'}:
         image.close();raise ValueError('Only GIF and PNG are supported')
@@ -92,7 +94,9 @@ def decode_image(raw, name, fit, **options):
                 elif fit == "stretch":
                     rgba = rgba.resize((32, 8), Image.Resampling.NEAREST)
                 else:
-                    rgba = ImageOps.contain(rgba, (32, 8), method=Image.Resampling.NEAREST)
+                    scale = min(32 / rgba.width, 8 / rgba.height)
+                    size = (max(1, round(rgba.width * scale)), max(1, round(rgba.height * scale)))
+                    rgba = rgba.resize(size, Image.Resampling.NEAREST)
                     canvas = Image.new("RGBA", (32, 8))
                     canvas.paste(rgba, ((32 - rgba.width) // 2, (8 - rgba.height) // 2))
                     rgba = canvas
@@ -128,9 +132,9 @@ class AssetStore:
             return {"id": asset_id, **data}
 
     def load(self, asset_id):
+        path = self.path(asset_id)
         with self._lock:
             if asset_id not in self._cache:
-                path = self.path(asset_id)
                 if path.stat().st_size > MAX_ASSET_BYTES:
                     raise ValueError("Asset file too large")
                 data = validate_asset(json.loads(path.read_text()))

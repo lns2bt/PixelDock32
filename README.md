@@ -13,7 +13,7 @@
 ## What it does
 
 - **Show:** [Clocks](docs/time-stage.md), [weather](docs/weather-stage.md), [Bitcoin](docs/bitcoin-stage.md) and pixel animations.
-- **Create:** Draw sprites or import, trim and edit [GIFs](docs/gif-editing.md).
+- **Create:** Draw sprites, edit GIFs or [record a five-second loop](docs/gif-editing.md#record-the-live-display) from the dashboard.
 - **Control:** Arrange playlists, preview scenes, set brightness and schedule sleep from your browser.
 
 ![Three rendered LED scenes: Aquarium clock, Aurora animation and current weather](docs/media/scenes.webp)

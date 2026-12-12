@@ -26,8 +26,20 @@ class AssetTests(unittest.TestCase):
         self.store.delete(saved["id"])
         self.assertEqual(self.store.list(), [])
 
+    def test_malformed_asset_does_not_hide_other_library_entries(self):
+        self.store.path('broken').write_text('[]')
+        saved = self.store.save({'name':'OK', 'frames':[{'pixels':[0]*256, 'duration_ms':100}]})
+        self.assertEqual([item['id'] for item in self.store.list()], [saved['id']])
+
+    def test_contain_keeps_at_least_one_pixel_in_each_dimension(self):
+        for size, lit in [((1024, 1), 32), ((1, 32), 8)]:
+            buffer = BytesIO()
+            Image.new("RGB", size, "red").save(buffer, format="PNG")
+            asset = decode_image(buffer.getvalue(), "Thin", "contain")
+            self.assertEqual(asset['frames'][0]['pixels'].count(0xff0000), lit)
+
     def test_path_traversal_and_invalid_pixels_rejected(self):
-        for asset_id in ("../secret", "/etc/passwd", "a/b", None):
+        for asset_id in ("../secret", "/etc/passwd", "a/b", None, [], {}):
             with self.assertRaises(ValueError):
                 self.store.load(asset_id)
         for value in (-1, 0x1000000, True, "ffffff"):

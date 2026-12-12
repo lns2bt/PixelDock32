@@ -256,9 +256,10 @@ void loop() {
         if (b == MAGIC_1) {
           checksum ^= b;
           state = RxState::WAIT_CMD;
-        } else {
+        } else if (b != MAGIC_0) {
           resetRx();
         }
+        // A second 'P' is itself the start of a possible packet.
         break;
 
       case RxState::WAIT_CMD:

@@ -136,6 +136,15 @@ class SerialTransportTests(unittest.TestCase):
         self.assertFalse(self.uno.responses)
         self.assertTrue(self.strip.needs_frame_resync())
 
+    def test_brightness_recovery_sends_only_one_command_to_replacement(self):
+        replacement = FakeUno()
+        replacement.version = 3
+        with patch.object(self.uno, 'write', side_effect=SerialException('disconnected')), \
+                patch('app.services.led_driver.serial.Serial', return_value=replacement):
+            self.strip.setBrightness(14)
+        self.assertEqual(replacement.brightness, 14)
+        self.assertEqual([data[2] for data in replacement.writes].count(6), 1)
+
     def test_v2_brightness_drain_and_guard(self):
         with patch.object(self.strip, "_pause") as pause:
             self.strip.setBrightness(100)

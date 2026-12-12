@@ -76,6 +76,37 @@ const fs = require('node:fs');
     assert.equal((await (await context.request.get(base+'/api/display/brightness',{headers})).json()).brightness,0);
     await page.getByRole('button',{name:'Close brightness'}).click();
     await screenshot('dashboard-desktop');
+    const activeRows = (await (await context.request.get(base + '/api/modules', {headers})).json()).filter(row => row.enabled);
+    await page.evaluate(([current, next]) => {
+      window.dispatchEvent(new CustomEvent('pixeldock-status', {detail:{
+        display:{last_source:'module', playlist:{current, next, duration_s:15, elapsed_s:2}},
+        live_data:{btc_eur:50000, btc_trend:'down'},
+      }}));
+    }, [activeRows[0].id, activeRows[2].id]);
+    assert.equal(await page.locator('#nowNext').textContent(), `Next in playlist: ${activeRows[2].name}`);
+    assert.match(await page.locator('#btcMeta').textContent(), /falling/);
+    const library = async () => (await context.request.get(base + '/api/assets', {headers})).json();
+    const beforeClip = await library();
+    await page.setViewportSize({width:375,height:812});
+    await page.locator('#recordGif').click();
+    assert.ok(await page.locator('#recordGif').isDisabled());
+    await page.locator('#clipPreview').waitFor();
+    assert.deepEqual(await library(), beforeClip, 'Recording must not save an asset automatically');
+    const [downloaded] = await Promise.all([page.waitForEvent('download'), page.locator('#downloadGif').click()]);
+    const clip = fs.readFileSync(await downloaded.path());
+    assert.equal(clip.toString('ascii', 0, 6), 'GIF89a');
+    assert.deepEqual([clip.readUInt16LE(6), clip.readUInt16LE(8)], [320, 80]);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Recording controls overflow');
+    assert.ok(await page.evaluate(() => document.querySelector('#saveGif').getBoundingClientRect().bottom <=
+      document.querySelector('.tabbar').getBoundingClientRect().top), 'Recording controls obscured by tab bar');
+    if (process.env.PIXELDOCK_UI_ARTIFACTS) {
+      await page.screenshot({path:path.join(process.env.PIXELDOCK_UI_ARTIFACTS,'recording-mobile.png')});
+    }
+    await page.locator('#saveGif').click();
+    await page.locator('#editorState').filter({hasText:'5000 ms per loop'}).waitFor();
+    assert.equal(await page.locator('#spriteName').inputValue(), downloaded.suggestedFilename().slice(0, -4));
+    assert.equal((await library()).length, beforeClip.length + 1);
+    await page.setViewportSize({width:1280,height:900});
     await page.goto(base + '/modules');
     const first = page.locator('.module-card').first();
     await first.locator('summary').first().click();
@@ -97,6 +128,13 @@ const fs = require('node:fs');
       .find(row => row.id === firstRow.id);
     assert.equal(toggledRow.enabled, false);
     assert.equal(toggledRow.settings.fixture_marker, 'other tab');
+    const duplicate = page.waitForResponse(response => response.url().endsWith('/api/modules') &&
+      response.request().method() === 'POST');
+    await first.getByRole('button',{name:'Duplicate',exact:true}).click();
+    const copy = await (await duplicate).json();
+    assert.equal(copy.enabled, false);
+    await page.locator(`.module-card.disabled[data-id="${copy.id}"]`).waitFor();
+    assert.equal((await context.request.delete(`${base}/api/modules/${copy.id}`, {headers})).status(), 200);
     const reenabled = page.waitForResponse(response => response.url().endsWith(`/api/modules/${firstId}/enabled`) &&
       response.request().method() === 'PATCH');
     await toggle.check();

@@ -21,7 +21,7 @@
   function summaries(s) {
     $('bitcoinInfosSummary').textContent = `${s.bitcoin_infos.length} selected · max. ${s.bitcoin_max_infos} per presentation`;
     $('bitcoinStylesSummary').textContent = `${s.bitcoin_styles.length} of ${catalog.styles.length} selected`;
-    $('bitcoinEventsSummary').textContent = s.bitcoin_events ? `An · ${s.bitcoin_event_styles.length} selected` : 'Off';
+    $('bitcoinEventsSummary').textContent = s.bitcoin_events ? `On · ${s.bitcoin_event_styles.length} selected` : 'Off';
   }
   function mark() {
     if (!row) return;

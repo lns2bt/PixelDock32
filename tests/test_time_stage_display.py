@@ -30,6 +30,42 @@ class TimeStageDisplayTests(unittest.IsolatedAsyncioTestCase):
         self.rows = [{'id':1,'key':'textbox','duration_seconds':10,'settings':{'lines':'TEST','transition_ms':0}}]
         self.display._get_enabled_module_rows = AsyncMock(return_value=self.rows)
 
+    async def test_play_now_runs_during_idle_clock_and_returns_to_clock(self):
+        self.rows.clear()
+        with patch('app.services.display.time.monotonic', return_value=100):
+            await self.display._get_next_frame()
+            self.assertEqual(self.display.last_source, 'time-stage')
+            self.display.play_once(Mock(id=2, key='textbox-test', duration_seconds=3, settings={'lines':'PLAY'}))
+            await self.display._get_next_frame()
+            self.assertEqual(self.display.last_module_key, 'textbox-test')
+        with patch('app.services.display.time.monotonic', return_value=103):
+            await self.display._get_next_frame()
+            self.assertEqual(self.display.last_source, 'time-stage')
+
+    async def test_preview_before_first_play_once_frame_resumes_full_slot(self):
+        with patch('app.services.display.time.monotonic', return_value=100):
+            self.display.play_once(Mock(id=2, key='textbox-test', duration_seconds=3, settings={}))
+            self.display.preview_time_stage('retro_cartridge')
+            await self.display._get_next_frame()
+            self.assertFalse(self.display.skip_current())
+        with patch('app.services.display.time.monotonic', return_value=108):
+            await self.display._get_next_frame()
+            self.assertEqual(self.display.last_module_key, 'textbox-test')
+            self.assertEqual(self.display.playlist_status()['remaining_s'], 3)
+
+    async def test_sleep_activated_during_database_read_blocks_module_and_updates_live_data(self):
+        async def change_policy():
+            self.config['sleep'].update(mode='sleep', until=(self.wall + timedelta(hours=1)).isoformat())
+            self.display.configure_time_stage(self.config)
+            return self.rows
+
+        self.display._get_enabled_module_rows.side_effect = change_policy
+        self.display.cache_provider = lambda: {'btc_eur': 51000}
+        await self.display._get_next_frame()
+        self.assertEqual(self.display.last_source, 'sleep')
+        self.assertEqual(self.display.get_live_data_snapshot()['btc_eur'], 51000)
+        self.driver.set_brightness.assert_called_with(1)
+
     async def test_clock_at_boundaries_without_starving_short_interval_playlist(self):
         self.config.update(interval_seconds=1,after_entries=0)
         self.display.configure_time_stage(self.config)
@@ -60,10 +96,13 @@ class TimeStageDisplayTests(unittest.IsolatedAsyncioTestCase):
         self.display.set_debug_pattern('stripes',60)
         self.config['sleep'].update(mode='sleep',until=(self.wall+timedelta(hours=1)).isoformat())
         self.display.configure_time_stage(self.config)
+        self.wall = self.wall.replace(second=0, microsecond=150000)
         a=await self.display._get_next_frame()
-        self.wall+=timedelta(seconds=1)
+        self.wall+=timedelta(seconds=1.35)
         b=await self.display._get_next_frame()
         self.assertEqual(a,b)
+        self.wall+=timedelta(minutes=1)
+        self.assertNotEqual(b, await self.display._get_next_frame())
         self.assertEqual(self.display.last_source,'sleep')
         self.driver.set_brightness.assert_called_with(1)
         self.assertIsNone(self.display.transition_state)

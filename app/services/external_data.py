@@ -748,7 +748,7 @@ class ExternalDataService:
                     lgpio.gpiochip_close(handle)
         except Exception as exc:  # noqa: BLE001
             input_error = str(exc)
-            problems.append(f"GPIO setup/input fehlgeschlagen: {exc}")
+            problems.append(f"GPIO setup/input failed: {exc}")
 
         return {
             "ok": len(problems) == 0,

@@ -4,6 +4,16 @@ import math
 MAX_SOURCE_FRAMES = 4096
 
 
+def _snap_integer(value):
+    # Remove floating-point noise only at exact frame or loop boundaries.
+    nearest = round(value)
+    return nearest if abs(value - nearest) <= 2 * math.ulp(value) else value
+
+
+def complete_cycles(duration, cycle):
+    return math.ceil(_snap_integer(duration / cycle)) * cycle
+
+
 def selection_plan(durations, trim_start=0, trim_end=0, step=1,
                    range_kind='frames', start_seconds=0, end_seconds=None):
     if not durations or len(durations) > MAX_SOURCE_FRAMES:
@@ -20,7 +30,10 @@ def selection_plan(durations, trim_start=0, trim_end=0, step=1,
             a = float(start_seconds)*1000
             b = total if end_seconds is None else float(end_seconds)*1000
         except (ValueError, TypeError, OverflowError): raise ValueError('Invalid time range')
-        if not math.isfinite(a) or not math.isfinite(b) or not 0 <= a < b <= total:
+        if not math.isfinite(a) or not math.isfinite(b):
+            raise ValueError('Invalid time range')
+        a, b = _snap_integer(a), _snap_integer(b)
+        if not 0 <= a < b <= total:
             raise ValueError('Time range must be within the animation')
         position = 0; start = None; end = len(durations)
         for i, duration in enumerate(durations):
@@ -48,6 +61,6 @@ def playback_timing(cycle_seconds, duration_seconds, speed=1, mode='limit'):
     if not math.isfinite(speed) or not .1 <= speed <= 4: speed=1
     cycle=cycle_seconds/speed
     if mode=='once': duration=cycle
-    elif mode=='finish_loop': duration=math.ceil(duration_seconds/cycle)*cycle
+    elif mode=='finish_loop': duration=complete_cycles(duration_seconds,cycle)
     else: duration=duration_seconds;mode='limit'
     return {'mode':mode,'duration':duration,'cycle_seconds':cycle,'speed':speed}

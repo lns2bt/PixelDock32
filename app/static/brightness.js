@@ -28,8 +28,9 @@
       panel.querySelector('#brightnessPlus').disabled = !loaded || value === 255;
     }
     async function load() {
+      const requestedRevision = revision;
       const data = await api('/api/display/brightness');
-      if (!dirty && !busy) {
+      if (requestedRevision === revision && !dirty && !busy) {
         loaded = true; panel.querySelectorAll('input,button').forEach(node=>node.disabled=false); show(data.brightness);
         state.textContent = data.connected ? 'Current value loaded.' : 'Saved value · Uno offline.';
       }
@@ -62,7 +63,11 @@
     number.oninput = () => { dirty = true; revision++; state.textContent = 'Leave the field to apply.'; };
     number.onchange = () => {
       const next = Number(number.value);
-      if (number.value === '' || !Number.isInteger(next) || next < 0 || next > 255) { toast('Please enter an integer from 0 to 255.',true); show(value); return; }
+      if (number.value === '' || !Number.isInteger(next) || next < 0 || next > 255) {
+        dirty = false;
+        state.textContent = 'Invalid value. Previous setting restored.';
+        toast('Please enter an integer from 0 to 255.',true); show(value); return;
+      }
       choose(next,true);
     };
     panel.querySelector('#brightnessMinus').onclick = () => choose(Math.max(0,value-1),true);

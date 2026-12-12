@@ -39,7 +39,7 @@
       return minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min ago` : `${Math.round(minutes / 60)} h ago`;
     };
     const weatherIcon = (code, day) => (code == null ? '☁' : code === 0 ? (day === 0 || day === false ? '☾' : '☀') : code <= 3 ? '☁' : [45,48].includes(code) ? '≋' : code >= 95 ? '⚡' : (code >= 71 && code <= 77) || [85,86].includes(code) ? '❄' : '☂') + '\uFE0E';
-    let rows = [], byId = {}, byKey = {}, nowTimer = null, slot = null, slotAt = 0, source = null;
+    let byId = {}, byKey = {}, nowTimer = null, slot = null, slotAt = 0, source = null;
     function renderNow() {
       const elapsed = slot ? Math.min(slot.duration_s, slot.elapsed_s + (Date.now() - slotAt) / 1000) : 0;
       $('nowProgress').style.width = slot && slot.duration_s && source === 'module' ? `${100 * elapsed / slot.duration_s}%` : '0%';
@@ -56,14 +56,13 @@
       $('nowKind').textContent = source === 'module' && row ? `${icons[row.key.split('-')[0]] || ''} ${names[row.key.split('-')[0]] || 'Module'}` : labels[source] || 'Display';
       $('skipNow').disabled = source !== 'module';
       if (source === 'module' && row) {
-        const active = rows.filter(item => item.enabled), index = active.findIndex(item => item.id === row.id);
-        const next = active.length > 1 ? active[(index + 1) % active.length] : null;
-        $('nowNext').textContent = next ? `Next: ${next.name}` : '';
+        const next = byId[slot?.next];
+        $('nowNext').textContent = next && next.id !== row.id ? `Next in playlist: ${next.name}` : '';
       } else $('nowNext').textContent = display.time_stage?.sleep?.active ? 'The display is sleeping.' : '';
       document.querySelectorAll('#dashboardModules .mini-item').forEach(item => item.classList.toggle('playing', source === 'module' && Number(item.dataset.id) === row?.id));
       clearInterval(nowTimer); nowTimer = setInterval(renderNow, 500); renderNow();
       $('btcValue').textContent = data.btc_eur == null ? '—' : new Intl.NumberFormat('en-GB', { style:'currency', currency:'EUR', maximumFractionDigits:0 }).format(data.btc_eur);
-      $('btcMeta').textContent = data.btc_error ? 'Price source offline · last value' : data.btc_eur == null ? 'Waiting for price data' : `${data.btc_trend > 0 ? '▲ rising' : data.btc_trend < 0 ? '▼ falling' : 'steady'} · ${ago(data.btc_updated_at) || 'updated'}`;
+      $('btcMeta').textContent = data.btc_error ? 'Price source offline · last value' : data.btc_eur == null ? 'Waiting for price data' : `${data.btc_trend === 'up' ? '▲ rising' : data.btc_trend === 'down' ? '▼ falling' : 'steady'} · ${ago(data.btc_updated_at) || 'updated'}`;
       $('btcTile').classList.toggle('stale', !!data.btc_error);
       $('outValue').textContent = data.weather_outdoor_temp == null ? '—' : `${Number(data.weather_outdoor_temp).toFixed(1)} °C`;
       $('outIcon').textContent = weatherIcon(data.weather_code, data.weather_is_day);
@@ -73,18 +72,68 @@
       $('humidityValue').textContent = data.dht_error && data.weather_indoor_temp == null ? 'Sensor offline' : `Humidity ${data.weather_indoor_humidity == null ? '—' : Math.round(data.weather_indoor_humidity) + ' %'}`;
       $('inTile').classList.toggle('stale', !!data.dht_error);
     });
-    $('skipNow').onclick = guarded(async () => { await api('/api/display/skip', { method:'POST' }); toast('Skipped to the next item.'); });
+    $('skipNow').onclick = guarded(async () => {
+      const { skipped } = await api('/api/display/skip', { method:'POST' });
+      toast(skipped ? 'Skipped to the next item.' : 'No playlist item to skip.', !skipped);
+    });
+    const record = $('recordGif'), save = $('saveGif'), download = $('downloadGif');
+    let clip = null;
+    function discardClip() {
+      if (clip) URL.revokeObjectURL(download.href);
+      clip = null;
+      $('clipResult').hidden = true;
+      $('clipPreview').removeAttribute('src');
+      download.removeAttribute('href');
+    }
+    $('discardGif').onclick = () => { discardClip(); record.focus(); };
+    record.onclick = guarded(async () => {
+      record.disabled = save.disabled = true;
+      record.setAttribute('aria-busy', 'true');
+      const start = Date.now();
+      function countdown() {
+        const remaining = Math.ceil(5 - (Date.now() - start) / 1000);
+        record.textContent = remaining > 0 ? `Recording · ${remaining}s` : 'Encoding…';
+      }
+      countdown();
+      const timer = setInterval(countdown, 250);
+      try {
+        const gif = await api('/api/display/capture', { method:'POST', signal:AbortSignal.timeout(30000) });
+        discardClip();
+        clip = gif;
+        download.download = `pixeldock-${new Date(start).toISOString().slice(0,19).replaceAll(':','-')}.gif`;
+        $('clipPreview').src = download.href = URL.createObjectURL(clip);
+        $('clipResult').hidden = false;
+        if (record.getBoundingClientRect().bottom > 0) $('clipResult').scrollIntoView({block:'nearest'});
+      } finally {
+        clearInterval(timer);
+        record.textContent = 'Record 5s GIF';
+        record.removeAttribute('aria-busy');
+        record.disabled = save.disabled = false;
+      }
+    });
+    save.onclick = guarded(async () => {
+      record.disabled = save.disabled = $('discardGif').disabled = true;
+      save.textContent = 'Saving…';
+      try {
+        const params = new URLSearchParams({ name:download.download.slice(0, -4) });
+        const asset = await api(`/api/assets/import?${params}`, { method:'POST', body:clip });
+        location.href = `/studio?edit=${asset.id}`;
+      } finally {
+        save.textContent = 'Save & edit in Studio';
+        record.disabled = save.disabled = $('discardGif').disabled = false;
+      }
+    });
     $('quickText').onsubmit = guarded(async event => {
       event.preventDefault(); const values = new FormData(event.target);
       await api('/api/display/text', json('POST', { text:values.get('text'), seconds:Number(values.get('seconds')), font_size:'small' })); toast('Message is running.');
     });
-    api('/api/modules').then(result => {
-      rows = result; byId = Object.fromEntries(rows.map(row => [row.id, row])); byKey = Object.fromEntries(rows.map(row => [row.key, row]));
+    window.addEventListener('pixeldock-modules', ({ detail:rows }) => {
+      byId = Object.fromEntries(rows.map(row => [row.id, row])); byKey = Object.fromEntries(rows.map(row => [row.key, row]));
       const active = rows.filter(row => row.enabled);
       $('dashboardModules').innerHTML = active.length ? active.map(row => `<div class="mini-item" data-id="${row.id}"><span class="kind-icon" aria-hidden="true">${icons[row.key.split('-')[0]] || '•'}</span><div class="grow"><strong>${escape(row.name)}</strong><br><small><span class="chip grey">${escape(names[row.key.split('-')[0]] || 'Module')}</span> <span data-duration>${escape(durationLabel(row))}</span></small></div><button type="button" class="icon-button" data-play="${row.id}" aria-label="Play ${escape(row.name)} now">▶</button></div>`).join('') : '<p class="muted">No active modules. <a href="/modules">Add one to your playlist.</a></p>';
       $('dashboardModules').querySelectorAll('.mini-item').forEach((card, index) => renderBitcoinTiming(active[index], card));
       $('dashboardModules').querySelectorAll('[data-play]').forEach(button => button.onclick = guarded(async () => { await api(`/api/modules/${button.dataset.play}/play`, { method:'POST' }); toast('Now playing.'); }));
-    }).catch(error => toast(error.message, true));
+    });
   }
 
   function input(label, name, value, type = 'text', extra = '') {
@@ -157,7 +206,7 @@
         const duration=form.elements.duration_seconds,speed=Number(form.elements.speed.value)||1;
         duration.closest('label').hidden=mode==='once';duration.required=mode!=='once';
         const cycle=asset?asset.cycle_seconds/speed:0,limit=Number(duration.value)||row.duration_seconds;
-        const actual=mode==='once'?cycle:mode==='finish_loop'&&cycle?Math.ceil(limit/cycle)*cycle:limit;
+        const actual=mode==='once'?cycle:mode==='finish_loop'&&cycle?AssetEditing.completeCycles(limit,cycle):limit;
         card.querySelector('[data-asset-timing]').textContent=asset?`${asset.frame_count} Frames · ${asset.cycle_seconds.toLocaleString('en-GB')} s Source · ${cycle.toLocaleString('en-GB')} s per loop ${speed}× · Playback: ${actual.toLocaleString('en-GB')} s. ${mode==='limit'?'Hard time limit; short loops repeat.':mode==='once'?'Exactly once, duration automatic.':'End the loop you have started after the time limit.'}`:'Select asset.';
       }
       assetTiming();form.addEventListener('input',assetTiming);form.addEventListener('change',assetTiming);
@@ -199,7 +248,7 @@
         if (button.dataset.action === 'play') { await api(`/api/modules/${row.id}/play`, { method:'POST' }); toast('Playback started once.'); }
         if (button.dataset.action === 'duplicate') {
           if (!allowRefresh()) return;
-          await api('/api/modules', json('POST', { kind:row.key.split('-')[0], name:(row.name + ' Copy').slice(0,100), duration_seconds:row.duration_seconds, settings:row.settings })); await loadModules();
+          await api('/api/modules', json('POST', { kind:row.key.split('-')[0], name:[...row.name].slice(0,95).join('') + ' Copy', enabled:row.enabled, duration_seconds:row.duration_seconds, settings:row.settings })); await loadModules();
         }
         if (button.dataset.action === 'delete' && allowRefresh() && confirm(`„${row.name}“ Remove from the playlist?`)) { await api(`/api/modules/${row.id}`, { method:'DELETE' }); await loadModules(); }
       }));
@@ -234,7 +283,7 @@
 
   if (document.body.dataset.screen !== 'studio') return;
   function trimControls(node, durations, onChange) {
-    node.innerHTML='<div class="field-grid">'+select('Selection','range_kind','frames',[['frames','Remove frames'],['time','Keep time range']])+input('Remove frames at the beginning','trim_start',0,'number','min="0" step="1"')+input('Remove frames at the end','trim_end',0,'number','min="0" step="1"')+input('Start time (seconds)','start_seconds',0,'number','min="0" step="0.001"')+input('End time (seconds; blank = end)','end_seconds','','number','min="0.001" step="0.001"')+input('Keep every... frame','step',1,'number','min="1" max="64" step="1"')+'</div><p data-trim-summary role="status"></p><div class="editor-toolbar"><div>Erster Frame<canvas data-first width="256" height="64" class="matrix-canvas"></canvas></div><div>Letzter Frame<canvas data-last width="256" height="64" class="matrix-canvas"></canvas></div></div>';
+    node.innerHTML='<div class="field-grid">'+select('Selection','range_kind','frames',[['frames','Remove frames'],['time','Keep time range']])+input('Remove frames at the beginning','trim_start',0,'number','min="0" step="1"')+input('Remove frames at the end','trim_end',0,'number','min="0" step="1"')+input('Start time (seconds)','start_seconds',0,'number','min="0" step="0.001"')+input('End time (seconds; blank = end)','end_seconds','','number','min="0.001" step="0.001"')+input('Keep every... frame','step',1,'number','min="1" max="64" step="1"')+'</div><p data-trim-summary role="status"></p><div class="editor-toolbar"><div>First frame<canvas data-first width="256" height="64" class="matrix-canvas"></canvas></div><div>Last frame<canvas data-last width="256" height="64" class="matrix-canvas"></canvas></div></div>';
     const options=()=>Object.fromEntries([...node.querySelectorAll('input,select')].map(el=>[el.name,el.name==='range_kind'?el.value:el.name==='end_seconds'&&el.value===''?null:Number(el.value)]));
     function update(){const o=options();for(const el of node.querySelectorAll('input')){if(['trim_start','trim_end'].includes(el.name))el.closest('label').hidden=o.range_kind==='time';if(['start_seconds','end_seconds'].includes(el.name))el.closest('label').hidden=o.range_kind!=='time';}try{const p=AssetEditing.plan(durations(),o);node.querySelector('[data-trim-summary]').textContent=`${p.frame_count} Frames · ${(p.cycle_ms/1000).toLocaleString('en-GB')} s · removed: beginning ${p.removed_start_ms/1000} s/end ${p.removed_end_ms/1000} s · area ${p.start_ms/1000}–${p.end_ms/1000} s${p.frame_count>512?' · Too many frames: shorten or thin out!':''}`;onChange?.(p,o);}catch(e){node.querySelector('[data-trim-summary]').textContent=e.message;onChange?.(null,o);}}
     node.addEventListener('input',update);node.addEventListener('change',update);
@@ -299,7 +348,7 @@
   }
   const editorTrim=trimControls($('editorTrimControls'),()=>frames.map(f=>f.duration_ms),(p)=>{if(!p)return;matrix($('editorTrimControls').querySelector('[data-first]'),frames[p.groups[0].index].pixels);matrix($('editorTrimControls').querySelector('[data-last]'),frames[p.groups.at(-1).index].pixels);});
   $('editorTrimControls').addEventListener('input',stopPreview);
-  $('previewTrim').onclick=guarded(()=>{if(playing){stopPreview();drawEditor();return;}const p=editorTrim.plan();stopPreview();playing=true;$('previewTrim').textContent='■ Stopp';let index=0;function tick(){if(!playing)return;const group=p.groups[index];matrix($('spriteCanvas'),frames[group.index].pixels,true);index=(index+1)%p.groups.length;previewTimer=setTimeout(tick,group.duration_ms);}tick();});
+  $('previewTrim').onclick=guarded(()=>{if(playing){stopPreview();drawEditor();return;}const p=editorTrim.plan();stopPreview();playing=true;$('previewTrim').textContent='■ Stop';let index=0;function tick(){if(!playing)return;const group=p.groups[index];matrix($('spriteCanvas'),frames[group.index].pixels,true);index=(index+1)%p.groups.length;previewTimer=setTimeout(tick,group.duration_ms);}tick();});
   $('editorTrim').addEventListener('toggle',()=>{if(!$('editorTrim').open){stopPreview();drawEditor();}});
   $('applyTrim').onclick=guarded(()=>{const p=editorTrim.plan();if(p.frame_count>512)throw Error('Maximum 512 Frames');stopPreview();checkpoint();frames=p.groups.map(g=>({pixels:[...frames[g.index].pixels],duration_ms:g.duration_ms}));current=0;editorTrim.reset();drawEditor();toast('Area applied to draft. Original remains intact.');});
   const importForm=$('importAsset'),prepare=document.createElement('details');prepare.id='importPreparation';prepare.innerHTML='<summary>Prepare import: shorten / thin out</summary><p id="importAnalysis">Select file.</p><div id="importTrimControls"></div><button id="previewImportRange" type="button">Selection as animation check</button><button id="playImportRange" type="button" disabled>▶ Play selection</button><p id="importRangeState" role="status"></p>';
@@ -313,7 +362,7 @@
   importForm.elements.image.onchange=()=>{const file=importForm.elements.image.files[0];if(file)analyzeFile(file).catch(e=>toast(e.message,true));};
   async function importSelection(preview=false){const values=new FormData(importForm),file=importForm.elements.image.files[0];if(!file?.size)throw Error('Select file');if(analyzedFile!==file){await analyzeFile(file);if(analyzedFile!==file)throw Error('Please wait for analysis');}const p=importTrim.plan();if(p.frame_count>512)throw Error('Selection has more than 512 frames; shorten or thin out.');const params=new URLSearchParams({name:values.get('name')||'Import',fit:values.get('fit'),preview:String(preview),...Object.fromEntries(Object.entries(importTrim.options()).filter(([,v])=>v!==null))});return api(`/api/assets/import?${params}`,{method:'POST',body:file,headers:{'Content-Type':file.type||'application/octet-stream'}});}
   $('previewImportRange').onclick=guarded(async()=>{stopImport();const revision=importRevision,button=$('previewImportRange');button.disabled=true;try{const data=await importSelection(true);if(revision!==importRevision)return;importFrames=data.frames;importIndex=0;matrix($('importTrimControls').querySelector('[data-first]'),importFrames[0].pixels);matrix($('importTrimControls').querySelector('[data-last]'),importFrames.at(-1).pixels);$('playImportRange').disabled=false;$('importRangeState').textContent=`Browser preview · ${importFrames.length} Frames · ${data.cycle_seconds} s · not yet saved`;}finally{button.disabled=false;}});
-  $('playImportRange').onclick=()=>{if(importPlaying){stopImport();return;}if(!importFrames)return;importPlaying=true;$('playImportRange').textContent='■ Stopp';function tick(){if(!importPlaying)return;matrix($('importTrimControls').querySelector('[data-first]'),importFrames[importIndex].pixels);const delay=importFrames[importIndex].duration_ms;importIndex=(importIndex+1)%importFrames.length;importTimer=setTimeout(tick,delay);}tick();};
+  $('playImportRange').onclick=()=>{if(importPlaying){stopImport();return;}if(!importFrames)return;importPlaying=true;$('playImportRange').textContent='■ Stop';function tick(){if(!importPlaying)return;matrix($('importTrimControls').querySelector('[data-first]'),importFrames[importIndex].pixels);const delay=importFrames[importIndex].duration_ms;importIndex=(importIndex+1)%importFrames.length;importTimer=setTimeout(tick,delay);}tick();};
   prepare.addEventListener('toggle',()=>{if(!prepare.open)stopImport();});document.addEventListener('visibilitychange',()=>{if(document.hidden){stopImport();stopPreview();}});
   $('importAsset').onsubmit = guarded(async event => {
     event.preventDefault(); const form = event.target, values = new FormData(form), file = values.get('image'), button = form.querySelector('button');
@@ -321,6 +370,16 @@
     button.disabled = true;
     try { const data = await importSelection(); showImported(data); await loadAssets(); toast('Imported. Check the preview and add the asset.'); } finally { button.disabled = false; }
   });
+  async function editAsset(id) {
+    const data = await api(`/api/assets/${encodeURIComponent(id)}`);
+    if (dirty && !confirm('Discard current draft?')) return;
+    stopPreview();
+    frames = data.frames; current = 0; undo = []; dirty = false;
+    $('spriteName').value = data.name;
+    editorTrim.reset();
+    drawEditor();
+    $('spriteCanvas').scrollIntoView({block:'center'});
+  }
   async function loadAssets() {
     assets = await api('/api/assets');
     $('assetLibrary').innerHTML = assets.map(asset => `<article class="panel asset-card" data-id="${escape(asset.id)}"><canvas width="512" height="128" class="matrix-canvas" aria-label="${escape(asset.name)} Preview"></canvas><h3>${escape(asset.name)}</h3><p class="muted">${asset.frame_count} Frames · ${asset.cycle_seconds.toFixed(2)}s per Loop</p><div class="form-actions"><button type="button" data-action="add" class="primary">+ Playlist</button><button type="button" data-action="play">▶ Now</button><button type="button" data-action="edit">Edit</button>${asset.id.startsWith('demo_') ? '' : '<button type="button" data-action="delete" class="danger">Delete</button>'}</div></article>`).join('');
@@ -339,10 +398,7 @@
             }
             await api(`/api/modules/${row.id}/play`,{method:'POST'}); toast('Play once. Then playlist again.');
           }
-          if (action === 'edit') {
-            if (dirty && !confirm('Discard current draft?')) return;
-            const data = await api(`/api/assets/${asset.id}`); stopPreview(); frames = data.frames; current = 0; undo = []; dirty = false; $('spriteName').value = data.name; editorTrim.reset();drawEditor(); document.querySelector('.editor-panel').scrollIntoView({block:'start'});
-          }
+          if (action === 'edit') await editAsset(asset.id);
           if (action === 'delete' && confirm(`„${asset.name}" delete?`)) { await api(`/api/assets/${asset.id}`,{method:'DELETE'}); await loadAssets(); }
         } finally { button.disabled = false; }
       }));
@@ -350,4 +406,6 @@
   }
   $('reloadAssets').onclick = guarded(loadAssets);
   drawEditor(); loadAssets().catch(error => toast(error.message,true));
+  const editId = new URLSearchParams(location.search).get('edit');
+  if (editId && /^[a-zA-Z0-9_-]{1,64}$/.test(editId)) editAsset(editId).catch(error => toast(error.message,true));
 })();

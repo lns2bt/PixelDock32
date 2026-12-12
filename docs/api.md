@@ -6,8 +6,10 @@
 - `POST /api/display/text` → Show instant text
 - `POST /api/display/draw` → Show 8x32 pixel frame
 - `POST /api/display/brightness` → Set brightness
+- `GET /api/display/brightness` → Day setting (`brightness`) and current output setting (`effective_brightness`), which can differ during sleep
 - `POST /api/display/skip` → End the current playlist slot early (never wakes the display)
-- `GET /api/debug/status` → includes `display.playlist` with `current`, `duration_s`, `elapsed_s`, `remaining_s`
+- `POST /api/display/capture` → Record five seconds of the logical preview (Bearer token, no request body). Returns a looping 320 × 80 `image/gif` sampled at 20 fps, without saving it. Allow time for recording and encoding. Returns `409` if another recording is in progress or `503` if the preview is unavailable.
+- `GET /api/debug/status` → includes `display.playlist` with `current`, `next`, `slot_type`, `duration_s`, `elapsed_s`, `remaining_s`. `next` is the predicted module ID at the current slot's deadline, or `null` when unavailable. The forecast accounts for shuffle and priority without advancing playback. Clock scenes, sleep, edits or a manual skip can change the timing or selection.
 - `POST /api/debug/pattern` → Start calibration/debug pattern
 - `DELETE /api/debug/pattern` → Stop debug pattern
 - `GET /api/debug/status` → Runtime/Debug status (FPS, active source, polling status)

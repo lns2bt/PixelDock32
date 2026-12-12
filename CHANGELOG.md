@@ -2,6 +2,37 @@
 
 All notable changes to PixelDock32 are documented in this file.
 
+## [0.6.1] - Unreleased
+
+### Added
+
+- **Record 5s GIF** on the dashboard captures the live preview, including
+  transitions. Download the loop or save it to the library and open it in
+  Pixel Studio. Recording never wakes the display or interrupts playback.
+
+### Fixed
+
+- Accept the panel lists from `.env.example` and existing JSON arrays.
+- Start at night brightness during sleep, keep the clock static until the
+  minute changes and retain the daytime value in the brightness controls.
+- Prevent priority items from taking over playback. Show the scheduler's
+  forecast on the dashboard and preserve disabled status when duplicating.
+- Make **Play now** work during clock scenes, including with no enabled
+  modules. Discard outdated asset loads when playback or sleep changes,
+  including a skip while a GIF is loading.
+- Keep live data current outside playlist playback, show Bitcoin price
+  trends correctly and use consistent sample block and fee data in previews.
+- Preserve exact GIF cut and loop boundaries, fit very thin images and
+  keep the library available if an asset file is malformed.
+- Apply optional temporal dithering to still content while awake.
+- Avoid duplicate brightness commands on reconnect. The Uno parser also
+  recovers from a stray `P` immediately before a packet.
+
+### Upgrade
+
+- The existing Uno firmware works with this version. Flash the updated sketch
+  to get the packet recovery fix.
+
 ## [0.6.0] - 2026-12-11
 
 ### Added
